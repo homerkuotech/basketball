@@ -745,7 +745,7 @@ padding:16px 18px;font-size:17px;font-weight:900;line-height:1.7;margin-bottom:1
 <!-- Modals -->
 <div class="modal-back" id="send-modal" hidden>
 <div class="modal send-modal" role="dialog" aria-modal="true" aria-labelledby="send-modal-title">
-<h3 id="send-modal-title">傳給主人／下載 JSON</h3>
+<h3 id="send-modal-title">分享數據／下載 JSON</h3>
 <p>獨立網頁版已解除 Muse 沙箱限制，可以直接下載標準 <b>.json</b> 比賽數據檔（與原版格式完全相容），也可以複製文字貼到 LINE 或透過手機分享傳送。</p>
 <div class="send-meta" id="send-meta"></div>
 <div class="send-status" id="send-status"></div>
@@ -1460,7 +1460,7 @@ function buildSendText(gameEntry) {
   const title = st.match.name || '未命名比賽';
   const statusStr = st.finished ? '已結束' : '尚未結束';
   const header = [
-    '【籃球比賽數據・傳給主人】',
+    '【籃球比賽數據・分享數據】',
     `編號：${gameEntry.id}（同一場重傳編號相同，不會重複匯入）`,
     `場次：${title}｜${st.match.date} ${st.match.time}`,
     `比分：${st.match.home || '我方'} ${exp.score.home}: ${exp.score.away} ${st.match.away || '對手'}（${statusStr}）`,
@@ -2480,7 +2480,7 @@ function renderScoreboard() {
         : `比賽結束，雙方平手　${hScore}: ${aScore}`;
     wb.innerHTML = `<div class="w-text">${msg}</div>` +
       `<button type="button" class="winner-send-btn" data-act="download-json">下載 JSON</button>` +
-      `<button type="button" class="winner-send-btn" data-act="open-send">傳給主人</button>` +
+      `<button type="button" class="winner-send-btn" data-act="open-send">分享數據</button>` +
       `<button type="button" class="winner-image-btn" data-act="open-image">下載數據圖片</button>` +
       `<button type="button" data-act="open-adjust">加減修正</button>` +
       `<button type="button" data-act="resume-match">繼續記錄</button>`;
@@ -2843,7 +2843,7 @@ function renderSummaryTab() {
 
   const actionsHtml = `<div class="summary-actions">` +
     `<button type="button" class="btn-good send-btn-big" data-act="download-json">下載比賽數據（JSON）</button>` +
-    `<button type="button" class="btn-primary send-btn-big" data-act="open-send">傳給主人</button>` +
+    `<button type="button" class="btn-primary send-btn-big" data-act="open-send">分享數據</button>` +
     `<button type="button" class="btn-ghost" data-act="open-image">下載數據圖片</button>` +
     `<button type="button" class="btn-ghost" data-act="open-adjust">加減修正（回到各節）</button>` +
     `<button type="button" class="btn-ghost" data-act="copy-summary">複製文字總表</button>` +
@@ -2990,7 +2990,7 @@ function renderHistoryTab() {
     `<ul class="history-list">${itemsHtml}</ul>` +
     `<div class="backup-row">` +
     `<button type="button" class="btn-good" data-act="download-json">下載本場 JSON</button>` +
-    `<button type="button" class="btn-primary" data-act="open-send">傳給主人（目前這場）</button>` +
+    `<button type="button" class="btn-primary" data-act="open-send">分享數據（目前這場）</button>` +
     `<button type="button" class="btn-ghost" data-act="download-all-json">下載全部備份（JSON）</button>` +
     `<button type="button" class="btn-ghost" data-act="import-backup">匯入備份（JSON / TXT）</button>` +
     `</div></div>`;
