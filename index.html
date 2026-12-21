@@ -1,0 +1,3874 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>籃球攻守數據記錄（獨立版・支援 JSON 下載）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+--bg:#edf0f4; --panel:#ffffff; --ink:#16202c; --muted:#64748a; --line:#d7dee8;
+--accent:#e85d04; --accent-dark:#c24e02; --navy:#0f1c2e; --navy-2:#16293f;
+--good:#0e7c5b; --bad:#c92a2a; --chip:#f0f3f7; --sel:#fff1e6; --sel-line:#f0a56b;
+--shadow:0 1px 3px rgba(16,28,46,.08),0 4px 14px rgba(16,28,46,.06);
+--warn-bg:#fff3bf; --warn-line:#e6b800; --warn-ink:#7a5b00;
+--danger-bg:#ffe3e3; --danger-line:#e03131; --danger-ink:#a61e1e;
+--court-bg:#e3f2e9; --court-line:#0e7c5b; --court-ink:#0a5c44;
+}
+@media (prefers-color-scheme: dark){
+:root{
+--bg:#0c121b; --panel:#16202e; --ink:#eef3f8; --muted:#9db0c4; --line:#2a3a4d;
+--good:#3ecf9b; --bad:#ff8585;
+--chip:#1d2b3d; --sel:#33241a; --sel-line:#8a5a33;
+--shadow:0 1px 3px rgba(0,0,0,.4);
+--warn-bg:#4a3a08; --warn-line:#e6b800; --warn-ink:#ffe066;
+--danger-bg:#4d1414; --danger-line:#ff6b6b; --danger-ink:#ffa8a8;
+--court-bg:#123527; --court-line:#3ecf9b; --court-ink:#8fe6c3;
+}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+margin:0;background:var(--bg);color:var(--ink);
+font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid rgba(232,93,4,.45);outline-offset:1px}
+.wrap{max-width:1440px;margin:0 auto;padding:14px 16px 20px}
+
+.rotate-hint{display:none;background:var(--navy);color:#fff;border-radius:10px;
+padding:10px 14px;font-size:14px;font-weight:700;margin-bottom:12px;text-align:center}
+@media (orientation:portrait) and (max-width:700px){.rotate-hint{display:block}}
+
+/* ---- match info ---- */
+.match-info{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+box-shadow:var(--shadow);padding:12px 14px;display:grid;gap:10px;
+grid-template-columns:1.8fr 1.05fr .85fr 1.05fr 1.05fr 1.75fr auto;align-items:end}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;letter-spacing:.04em}
+.field input,.field select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;
+background:var(--chip);padding:8px 10px;font-size:15px;font-weight:500}
+.field input::placeholder{color:var(--muted);font-weight:400}
+.save-status{font-size:12.5px;font-weight:700;color:var(--good);background:none;border:0;
+padding:6px 2px;white-space:nowrap;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.save-status.unavailable{color:var(--bad)}
+@media (max-width:900px){
+.match-info{grid-template-columns:1fr 1fr}
+.match-info .f-name{grid-column:span 2}
+.match-info .f-period{grid-column:span 2}
+.save-status{grid-column:span 2;padding-bottom:0}
+}
+
+/* ---- scoreboard ---- */
+.scoreboard{margin-top:12px;background:var(--navy);color:#fff;border-radius:16px;
+box-shadow:var(--shadow);padding:14px 18px;display:grid;align-items:center;gap:14px;
+grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr)}
+.team-score{min-width:0}
+.team-score.away{text-align:right}
+.team-score .tname{font-size:15px;font-weight:700;color:#b9c9dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-score .tscore{font-size:56px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+.team-score .lead-tag{display:inline-block;font-size:12px;font-weight:900;color:#ffb37a;min-height:16px}
+.quarters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.qcell{background:var(--navy-2);border:2px solid transparent;border-radius:11px;color:#fff;
+min-width:82px;min-height:86px;padding:6px 8px;text-align:center}
+.qfoul{margin-top:5px;font-size:11.5px;font-weight:900;color:#b9c9dc;white-space:nowrap;
+border-radius:999px;padding:2px 7px;display:inline-block}
+.qfoul b{font-size:13.5px;color:#fff}
+.qfoul.warn{background:#ffe066;color:#7a5b00}
+.qfoul.warn b{color:#7a5b00}
+.qfoul.full{background:#e03131;color:#fff}
+.qfoul.full b{color:#fff}
+.qcell .qlabel{font-size:12px;font-weight:900;color:#8fa8c2;letter-spacing:.08em}
+.qcell .qscore{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.25}
+.qcell.current{border-color:var(--accent);background:#1d3350}
+.qcell.current .qlabel{color:#ffb37a}
+.qcell.future{opacity:.45}
+.opp-ctrl{display:grid;gap:8px;margin-top:10px}
+.opp-ctrl-head{display:flex;align-items:baseline;justify-content:center;gap:8px}
+.opp-ctrl-head span{font-size:13px;color:#b9c9dc;font-weight:700}
+.opp-ctrl .opp-val{font-size:18px;font-weight:900;color:#fff;min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.opp-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.opp-btns button{min-width:0;height:44px;padding:0 6px;border-radius:9px;border:1px solid #33506f;
+background:#1d3350;color:#fff;font-size:16px;font-weight:900;white-space:nowrap}
+.opp-btns button:active{background:var(--accent);border-color:var(--accent)}
+.opp-btns .opp-minus{background:transparent;border-color:#7a4545;color:#ffb4b4}
+.opp-btns .opp-minus:active{background:var(--bad);border-color:var(--bad);color:#fff}
+.opp-btns button:disabled{opacity:.35;cursor:not-allowed}
+.opp-btns button:disabled:active{background:transparent;border-color:#7a4545;color:#ffb4b4}
+@media (max-width:760px){
+.scoreboard{grid-template-columns:1fr 1fr;padding:12px 14px;gap:8px 14px}
+.sb-center{grid-column:span 2;order:3}
+.team-score .tscore{font-size:42px}
+.qcell{min-width:62px;min-height:78px;padding:4px;flex:1}
+.qcell .qscore{font-size:16px}
+.qfoul{font-size:10.5px;padding:1px 5px}
+.qfoul b{font-size:12px}
+}
+
+.winner-banner{margin-top:12px;background:var(--accent);color:#fff;border-radius:14px;
+padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:var(--shadow)}
+.winner-banner .w-text{font-size:20px;font-weight:900;flex:1;min-width:200px}
+.winner-banner button{background:#fff;color:var(--accent-dark);border:0;border-radius:9px;
+min-height:42px;padding:8px 16px;font-weight:900}
+
+/* ---- 比賽計時與上場時間：計時進行中，場上五人自動累計上場時間 ---- */
+.clock-panel{position:sticky;top:8px;z-index:25;margin-top:12px;background:var(--navy);color:#fff;
+border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.clock-main{display:flex;align-items:center;gap:14px}
+.clock-label{font-size:13px;font-weight:900;color:#b9c9dc;line-height:1.5;white-space:nowrap}
+.clock-label #clock-status{display:block;font-size:12px;font-weight:700;opacity:.9}
+.clock-panel.running .clock-label{color:#ffb37a}
+.clock-time{font-size:44px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;min-width:118px}
+.clock-panel.running .clock-time{color:#ffb37a}
+.clock-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.clock-btns button{min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid #33506f;
+background:#1d3350;color:#fff;font-weight:900;font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock-btns button:active{background:var(--accent);border-color:var(--accent)}
+.clock-btns .clock-toggle{background:var(--accent);border-color:var(--accent);font-size:16px;padding:8px 22px}
+.clock-btns .clock-toggle.running{background:#c92a2a;border-color:#c92a2a}
+.clock-btns button:disabled{opacity:.4;cursor:not-allowed}
+.clock-note{flex:1;min-width:220px;margin:0;font-size:12.5px;line-height:1.6;color:#b9c9dc;font-weight:700}
+.clock-note b{color:#fff}
+@media (max-width:760px){
+.clock-panel{gap:8px 12px;padding:10px 12px}
+.clock-time{font-size:36px;min-width:98px}
+.clock-btns{width:100%}
+.clock-btns button{flex:.85;padding:8px 2px;font-size:13.5px}
+.clock-btns .clock-toggle{flex:1.6;font-size:15px;padding:8px 4px}
+.clock-btns #clock-reset-btn{flex:1.3}
+.clock-note{display:none}
+}
+
+/* ---- tabs ---- */
+.tabs{display:flex;gap:8px;margin:14px 0 12px;flex-wrap:wrap}
+.tabs button{flex:1;min-width:120px;min-height:48px;border-radius:11px;border:1px solid var(--line);
+background:var(--panel);font-size:16px;font-weight:900;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+@media (prefers-color-scheme: dark){
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent)}
+}
+
+/* ---- 本機保存的歷史比賽 ---- */
+.history-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.history-head h2{margin:0;flex:1;min-width:180px}
+.history-head button{min-height:46px}
+.history-note{font-size:13.5px;line-height:1.7;color:var(--muted);margin:4px 0 14px}
+.history-note b{color:var(--ink)}
+.history-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.history-item{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);
+border-radius:12px;padding:12px 14px;background:var(--chip)}
+.history-item.current{border-color:var(--sel-line);background:var(--sel)}
+.history-main{flex:1;min-width:0}
+.history-title{font-size:16.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-title .cur-tag{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;
+padding:1px 9px;font-size:11.5px;font-weight:900;margin-left:6px;vertical-align:2px}
+.history-sub{font-size:13px;color:var(--muted);font-weight:700;line-height:1.6;font-variant-numeric:tabular-nums}
+.history-score{flex:none;text-align:center;font-variant-numeric:tabular-nums}
+.history-score .hs{font-size:24px;font-weight:900;line-height:1.15}
+.history-score .hu{font-size:11.5px;color:var(--muted);font-weight:700}
+.history-btns{flex:none;display:flex;gap:8px;flex-wrap:wrap}
+.history-btns button{min-height:46px;padding:8px 14px;border-radius:10px;font-weight:900;font-size:14.5px}
+.history-open{background:var(--navy);color:#fff;border:0}
+.history-open:disabled{background:var(--line);color:var(--muted);cursor:default}
+.history-json{background:transparent;border:1.5px solid var(--good);color:var(--good)}
+.history-del{background:transparent;border:1.5px solid var(--bad);color:var(--bad)}
+.backup-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.backup-row button{min-height:46px}
+@media (max-width:640px){
+.history-item{flex-wrap:wrap}
+.history-score{order:2}
+.history-btns{order:3;width:100%}
+.history-btns button{flex:1}
+.history-head button{flex:1}
+}
+
+/* ---- record layout ---- */
+.record-grid{display:grid;grid-template-columns:340px 1fr;gap:14px;align-items:start}
+@media (max-width:860px){.record-grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px}
+.panel h2{margin:0 0 10px;font-size:16px;font-weight:900}
+.add-form{display:grid;grid-template-columns:74px 1fr auto;gap:8px;margin-bottom:12px}
+.add-form input{min-height:46px;border:1px solid var(--line);border-radius:9px;background:var(--chip);padding:8px 10px;font-size:15px;width:100%}
+.btn-primary{background:var(--accent);color:#fff;border:0;border-radius:9px;min-height:46px;padding:8px 18px;font-weight:900;font-size:15px}
+.btn-primary:active{background:var(--accent-dark)}
+.btn-good{background:var(--good);color:#fff;border:0;border-radius:10px;min-height:48px;padding:8px 20px;font-weight:900;font-size:15px}
+.btn-good:active{opacity:.9}
+.roster-note{font-size:13px;line-height:1.65;color:var(--muted);font-weight:700;margin:0 2px 10px}
+.roster-note b{color:var(--court-ink)}
+.roster{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.roster li{display:flex;flex-direction:column;gap:6px}
+.roster-head{flex-direction:row!important;align-items:center;gap:8px;border-radius:10px;
+padding:9px 12px;font-size:15px;font-weight:900;margin-top:4px}
+.roster-head:first-child{margin-top:0}
+.roster-head.court-head{background:var(--court-bg);color:var(--court-ink);border:1.5px solid var(--court-line)}
+.roster-head.bench-head{background:var(--chip);color:var(--muted);border:1.5px solid var(--line)}
+.roster-head .head-count{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.roster-head .head-hint{font-size:12.5px;font-weight:700}
+.player-card{border:1.5px solid var(--line);background:var(--chip);border-radius:11px;padding:7px 10px;
+cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+-webkit-user-select:none;user-select:none}
+.player-card:active:not(:has(.sub-toggle-btn:active,.roster-ctrl-btn:active,.del-btn:active)){
+border-color:var(--sel-line);background:var(--sel)}
+@media (prefers-reduced-motion:reduce){.player-card{transition:none}}
+.player-card.on-court{border:2px solid var(--court-line);background:var(--court-bg)}
+.player-card.on-court .jersey{background:var(--court-line)}
+.player-card.selected{border-color:var(--sel-line);background:var(--sel)}
+.player-card.on-court.selected{border-color:var(--accent)}
+.player-top{display:flex;align-items:center;gap:8px}
+.player-btn{flex:1;display:flex;align-items:center;gap:9px;text-align:left;min-height:42px;
+border:0;background:transparent;border-radius:8px;padding:2px 0;min-width:0}
+.player-card .jersey{width:38px;height:38px}
+.sub-toggle-btn{flex:none;width:70px;min-height:44px;border-radius:10px;font-weight:900;
+font-size:14.5px;padding:6px 4px;white-space:nowrap}
+.sub-toggle-btn.sub-in{border:1.5px solid var(--court-line);background:var(--court-line);color:#fff}
+.sub-toggle-btn.sub-out{border:1.5px solid var(--court-line);color:var(--court-ink);background:var(--panel)}
+.sub-toggle-btn:active{transform:scale(.97)}
+.player-bottom{display:flex;align-items:center;gap:10px;margin-top:5px}
+.court-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:900;
+margin-left:6px;vertical-align:2px;background:var(--court-line);color:#fff;white-space:nowrap}
+.bench-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:900;
+margin-left:6px;vertical-align:2px;background:var(--chip);color:var(--muted);
+border:1px solid var(--line);white-space:nowrap}
+.roster-controls{flex:none;display:flex;gap:6px}
+.roster-ctrl-btn{min-height:36px;border-radius:9px;border:1.5px solid var(--line);
+background:var(--panel);color:var(--ink);font-weight:900;font-size:13px;padding:4px 9px;white-space:nowrap}
+.roster-ctrl-btn:active{background:var(--chip)}
+.roster-ctrl-btn:disabled{opacity:.32;cursor:not-allowed}
+.court-toggle-btn{min-height:44px;border-radius:10px;padding:6px 16px;font-weight:900;font-size:14px;white-space:nowrap}
+.court-toggle-btn.sub-in{border:1.5px solid var(--court-line);background:var(--court-line);color:#fff}
+.court-toggle-btn.sub-out{border:1.5px solid var(--court-line);color:var(--court-ink);background:var(--court-bg)}
+.jersey{flex:none;width:40px;height:40px;border-radius:50%;background:var(--navy);color:#fff;
+display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
+.player-card.selected .jersey{background:var(--accent)}
+.p-name{flex:1;min-width:0;font-weight:900;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-sub{flex:1;min-width:0;font-size:12.5px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
+.p-pts{text-align:right;flex:none}
+.p-pts .n{display:block;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.p-pts .u{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.foul-out{color:var(--danger-ink);font-weight:900}
+.foul-warn{color:var(--warn-ink);font-weight:900}
+.foul-tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:900;margin-left:4px;vertical-align:1px}
+.foul-tag.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
+.foul-tag.full{background:var(--danger-bg);color:var(--danger-ink);border:1px solid var(--danger-line)}
+.foul-tag.ejected-tag{background:#c92a2a;color:#fff;border:1px solid #c92a2a;font-size:12.5px;padding:2px 10px;white-space:nowrap}
+.pm-pos{color:var(--good);font-weight:900}
+.pm-neg{color:var(--bad);font-weight:900}
+.pm-zero{color:var(--muted);font-weight:900}
+.ejected-text{color:var(--danger-ink);font-weight:900}
+.team-foul-note{font-size:13px;line-height:1.7;color:var(--muted);margin:10px 4px 2px}
+.team-foul-note b{color:var(--ink)}
+.now-info .tf-warn{color:var(--warn-ink)}
+.now-info .tf-full{color:var(--danger-ink)}
+.player-card.foul-warn-btn{border-color:var(--warn-line);background:var(--warn-bg)}
+.player-card.foul-full-btn{border-color:var(--danger-line);background:var(--danger-bg)}
+.foul-alert{border-radius:12px;padding:11px 14px;font-weight:900;font-size:15px;line-height:1.6;margin-bottom:14px;border:1.5px solid}
+.foul-alert.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+.foul-alert.full{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-ink)}
+td.foul-warn-cell{background:var(--warn-bg);color:var(--warn-ink);font-weight:900}
+td.foul-full-cell{background:var(--danger-bg);color:var(--danger-ink);font-weight:900}
+.correct-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1.5px dashed var(--line);
+border-radius:12px;padding:10px 12px;margin-bottom:14px;background:var(--chip)}
+.correct-bar.on{border-style:solid;border-color:var(--danger-line);background:var(--danger-bg)}
+.correct-bar .correct-note{flex:1;min-width:200px;font-size:13.5px;line-height:1.6;color:var(--muted);font-weight:700}
+.correct-bar.on .correct-note{color:var(--danger-ink)}
+.correct-toggle{flex:none;min-height:48px;padding:8px 18px;border-radius:10px;
+border:1.5px solid var(--bad);background:transparent;color:var(--bad);font-weight:900;font-size:15px}
+.correct-bar.on .correct-toggle{background:#c92a2a;border-color:#c92a2a;color:#fff}
+#correct-btn.active{background:#c92a2a;border-color:#c92a2a;color:#fff}
+.shot-btn.correcting{background:var(--danger-bg);color:var(--danger-ink);border:2px solid var(--danger-line)}
+.stat-btn.correcting{border-color:var(--danger-line);background:var(--danger-bg);color:var(--danger-ink)}
+.stat-btn.correcting .s-label{color:var(--danger-ink)}
+.stat-btn.team-btn.correcting{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger-ink)}
+.stat-btn.team-btn.correcting .s-period{color:var(--danger-ink)}
+/* ---- 加減修正面板：逐項 −／＋，賽後回到任一節也能修 ---- */
+.adjust-toggle{flex:none;min-height:48px;padding:8px 18px;border-radius:10px;
+border:1.5px solid var(--accent);background:transparent;color:var(--accent-dark);font-weight:900;font-size:15px}
+@media (prefers-color-scheme:dark){.adjust-toggle{color:#ffb37a}}
+.adjust-toggle.on{background:var(--accent);color:#fff}
+.adjust-panel{border:2px solid var(--accent);border-radius:12px;padding:12px;margin-bottom:14px;background:var(--sel)}
+.adjust-panel h3{margin:0 0 4px;font-size:17px;font-weight:900}
+.adjust-note{font-size:13.5px;line-height:1.65;color:var(--muted);font-weight:700;margin:0 0 10px}
+.adjust-note b{color:var(--ink)}
+.adjust-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.adjust-chip{min-height:44px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);
+background:var(--panel);font-weight:900;font-size:15px;color:var(--muted)}
+.adjust-chip.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.adjust-chip .chip-sub{font-size:12px;font-weight:700;opacity:.85}
+.adjust-group-title{font-size:13px;font-weight:900;color:var(--muted);letter-spacing:.06em;margin:12px 0 8px}
+.adjust-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(248px,1fr))}
+.adjust-row{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:11px;
+background:var(--panel);padding:7px 8px 7px 12px}
+.adjust-row .adj-label{flex:1;min-width:0;font-weight:900;font-size:15px;line-height:1.3}
+.adjust-row .adj-label small{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.adjust-row .adj-val{flex:none;min-width:34px;text-align:center;font-size:20px;font-weight:900;
+font-variant-numeric:tabular-nums}
+.adj-btn{flex:none;width:48px;height:48px;border-radius:10px;font-size:22px;font-weight:900;line-height:1}
+.adj-btn.minus{border:1.5px solid var(--danger-line);background:var(--danger-bg);color:var(--danger-ink)}
+.adj-btn.plus{border:1.5px solid var(--good);background:transparent;color:var(--good)}
+.adj-btn:active{transform:scale(.96)}
+.adj-btn:disabled{opacity:.32;cursor:not-allowed;transform:none}
+.adjust-locked{border:1.5px solid var(--danger-line);background:var(--danger-bg);color:var(--danger-ink);
+border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;line-height:1.6;margin:0 0 10px}
+.del-btn{flex:none;min-height:36px;border:1.5px solid var(--line);background:transparent;border-radius:9px;color:var(--muted);font-weight:900;font-size:13px;padding:4px 9px;white-space:nowrap}
+.empty-note{color:var(--muted);font-size:14.5px;line-height:1.7;margin:6px 2px}
+
+/* ---- voice input ---- */
+.voice-panel{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px;scroll-margin-top:96px}
+.adjust-panel{scroll-margin-top:96px}
+@media (max-width:760px){
+.voice-panel,.adjust-panel{scroll-margin-top:132px}
+}
+.voice-actions{flex:none;display:flex;flex-direction:column;gap:8px;width:118px}
+.voice-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+width:118px;min-height:96px;border:0;border-radius:14px;background:var(--accent);color:#fff;
+font-weight:900;font-size:15px;line-height:1.35;padding:10px 8px}
+.voice-btn svg{width:32px;height:32px}
+.voice-btn:active{background:var(--accent-dark)}
+.voice-btn small{font-size:11.5px;font-weight:700;opacity:.92;line-height:1.35}
+.voice-alt-btn{width:118px;min-height:46px;border:1.5px solid var(--line);border-radius:11px;
+background:var(--panel);color:var(--ink);font-weight:900;font-size:13px;line-height:1.4;padding:7px 8px}
+.voice-alt-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff;animation:voice-pulse 1.4s ease-out infinite}
+.voice-alt-btn.starting{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+.voice-btn.starting{background:#b7791f;animation:none}
+.voice-btn.listening{background:var(--bad);animation:voice-pulse 1.4s ease-out infinite}
+.voice-btn.dictation-ready{background:#0e7c5b}
+.voice-btn:disabled,.mic-bar-btn:disabled{opacity:.4;cursor:not-allowed;animation:none}
+@keyframes voice-pulse{
+0%{box-shadow:0 0 0 0 rgba(201,42,42,.45)}
+100%{box-shadow:0 0 0 14px rgba(201,42,42,0)}
+}
+.voice-main{flex:1;min-width:0}
+.voice-status{font-size:15.5px;font-weight:700;line-height:1.55;min-height:24px}
+.voice-status.success{color:var(--good)}
+.voice-status.error{color:var(--bad)}
+.voice-status.heard{color:var(--muted)}
+.voice-examples{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 11px}
+.voice-examples button{border:1px solid var(--line);background:var(--chip);color:var(--muted);
+border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700}
+.voice-text-form{display:flex;gap:8px}
+.voice-text-form input{flex:1;min-width:0;min-height:52px;border:1.5px solid var(--line);border-radius:9px;
+background:var(--chip);padding:8px 12px;font-size:16px}
+.voice-text-form input.dictation-armed{border-color:var(--good);box-shadow:0 0 0 3px rgba(18,128,92,.18)}
+.voice-text-form button{min-height:52px;padding:8px 20px;white-space:nowrap}
+.voice-text-form button.ready{background:#0e7c5b;border-color:#0e7c5b;color:#fff;font-size:16px}
+.voice-preview{font-size:13.5px;font-weight:700;color:var(--muted);line-height:1.55;margin-top:7px;min-height:20px}
+.voice-preview.ok{color:var(--good)}
+.voice-steps{font-size:13.5px;line-height:1.65;color:var(--muted);margin-top:8px}
+.voice-steps b{color:var(--ink)}
+.voice-hint{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:9px}
+.mic-bar-btn{flex:none;width:54px;min-height:50px;border-radius:11px;border:1.5px solid var(--line);
+background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.mic-bar-btn svg{width:25px;height:25px}
+.mic-bar-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff;animation:voice-pulse 1.4s ease-out infinite}
+.mic-bar-btn.starting{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+@media (max-width:560px){
+.voice-panel{gap:10px;padding:12px}
+.voice-actions{width:96px}
+.voice-btn{width:96px;min-height:92px;font-size:14px}
+.voice-alt-btn{width:96px;font-size:12.5px}
+.voice-status{font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){
+.voice-btn.listening,.voice-alt-btn.listening,.mic-bar-btn.listening{animation:none}
+}
+
+/* ---- stat pad ---- */
+.pad-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.pad-head .jersey{width:46px;height:46px;font-size:17px;background:var(--accent)}
+.pad-head input{border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;font-weight:900}
+.pad-head input:hover,.pad-head input:focus{border-color:var(--line);background:var(--chip)}
+.pad-head .name-input{font-size:20px;width:180px}
+.pad-head .num-input{font-size:16px;width:64px;text-align:center}
+.pad-head label{font-size:12px;color:var(--muted);font-weight:700}
+.pad-totals{font-size:14px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0 12px}
+.pad-totals b{color:var(--ink)}
+.stat-group-title{font-size:13px;font-weight:900;color:var(--muted);letter-spacing:.06em;margin:14px 0 8px}
+.stat-group-title:first-of-type{margin-top:0}
+.stat-grid{display:grid;gap:10px}
+.stat-grid.shoot{grid-template-columns:repeat(3,1fr)}
+.stat-grid.other{grid-template-columns:repeat(4,1fr)}
+.shot-card{border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--chip)}
+.shot-card .s-label{font-size:16px;font-weight:900;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.shot-card .s-sub{font-size:11.5px;color:var(--accent);font-weight:900;white-space:nowrap}
+.shot-line{font-size:16px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.shot-line b{font-size:30px;font-weight:900;color:var(--ink)}
+.shot-line .pct{font-size:12.5px}
+.s-period{font-size:12px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.shot-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.shot-btn{min-height:68px;border:0;border-radius:11px;display:flex;flex-direction:column;
+align-items:center;justify-content:center;gap:1px;font-size:23px;font-weight:900;line-height:1.15;
+transition:transform .08s ease}
+.shot-btn small{font-size:11.5px;font-weight:700;opacity:.88}
+.shot-btn.make{background:var(--accent);color:#fff}
+.shot-btn.attempt{background:var(--ink);color:var(--bg)}
+.shot-btn:active{transform:scale(.96)}
+.shot-btn:disabled{opacity:.35;cursor:not-allowed}
+.stat-btn{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--chip);
+display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:82px;text-align:left;
+transition:transform .08s ease}
+.stat-btn .s-label{font-size:15px;font-weight:900}
+.stat-btn .s-count{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat-btn:active{transform:scale(.97);border-color:var(--sel-line);background:var(--sel)}
+.stat-btn:disabled{opacity:.35;cursor:not-allowed}
+.stat-btn.warn{border-color:var(--warn-line);background:var(--warn-bg)}
+.stat-btn.warn .s-count,.stat-btn.warn .s-label{color:var(--warn-ink)}
+.stat-btn.full{border-color:var(--danger-line);background:var(--danger-bg)}
+.stat-btn.full .s-count,.stat-btn.full .s-label{color:var(--danger-ink)}
+.stat-grid.team{grid-template-columns:repeat(3,1fr)}
+.stat-grid.foul{grid-template-columns:repeat(5,1fr)}
+.stat-btn.dq-btn{border-color:var(--danger-line);background:var(--danger-bg)}
+.stat-btn.dq-btn .s-label,.stat-btn.dq-btn .s-count{color:var(--danger-ink)}
+@media (max-width:1100px){
+.stat-grid.foul{grid-template-columns:repeat(3,1fr)}
+.stat-grid.foul .dq-btn{grid-column:span 2}
+}
+.stat-btn.foul-btn .s-label{white-space:normal;line-height:1.35}
+.stat-btn.foul-btn .s-period{line-height:1.45}
+.foul-table th{white-space:normal;line-height:1.35}
+.foul-table td:first-child{white-space:normal}
+.stat-btn.team-btn{background:var(--navy);border-color:#33506f;color:#fff}
+.stat-btn.team-btn .s-period{color:#b9c9dc}
+.stat-btn.team-btn:active{background:#1d3350;border-color:var(--accent)}
+@media (max-width:560px){
+.stat-grid.shoot{grid-template-columns:1fr}
+.stat-grid.other{grid-template-columns:repeat(3,1fr)}
+.stat-grid.foul{grid-template-columns:repeat(2,1fr)}
+.stat-grid.foul .dq-btn{grid-column:span 2}
+.shot-btn{min-height:60px}
+.stat-btn{padding:8px;min-height:76px}
+.stat-btn .s-label{font-size:13.5px;white-space:nowrap}
+.pad-head .name-input{width:128px}
+.pad-head label{display:inline-flex;align-items:center;gap:2px}
+}
+@media (prefers-reduced-motion:reduce){
+.shot-btn,.stat-btn{transition:none}
+.shot-btn:active,.stat-btn:active{transform:none}
+}
+
+/* ---- tables ---- */
+.table-panel{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 6px;text-align:center;font-size:14.5px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12.5px;color:var(--muted);font-weight:900;letter-spacing:.03em}
+td:first-child,th:first-child{text-align:left;font-weight:900;padding-left:10px}
+tr.total-row td{background:var(--chip);font-weight:900;border-top:2px solid var(--line)}
+tr.current-row td{background:var(--sel)}
+.pct{color:var(--muted);font-size:12.5px;font-weight:700;white-space:nowrap}
+@media (max-width:760px){
+th,td{padding:7px 3px;font-size:12px}
+th{font-size:11px}
+.pct{font-size:10.5px}
+.other-table{table-layout:fixed}
+.other-table th{white-space:normal;line-height:1.3}
+.other-table th,.other-table td{padding:7px 2px;white-space:normal;overflow-wrap:anywhere}
+.other-table td:first-child{padding-left:6px}
+.other-table th:nth-child(1){width:17%}
+.other-table th:nth-child(2){width:11%}
+.other-table th:nth-child(3),.other-table th:nth-child(4),
+.other-table th:nth-child(5){width:9%}
+.other-table th:nth-child(6),.other-table th:nth-child(7),
+.other-table th:nth-child(8),.other-table th:nth-child(9){width:7%}
+.other-table th:nth-child(10){width:9%}
+.other-table th:nth-child(11){width:8%}
+.team-table{table-layout:fixed}
+.team-table th,.team-table td{padding:7px 1px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.team-table td:first-child{padding-left:4px}
+.team-table th:nth-child(1),.team-table th:nth-child(2),
+.team-table th:nth-child(14){width:8%}
+.team-table th:nth-child(3),.team-table th:nth-child(9){width:6%}
+.team-table th:nth-child(4),.team-table th:nth-child(5),
+.team-table th:nth-child(6){width:10%}
+.team-table th:nth-child(7),.team-table th:nth-child(8){width:7%}
+.team-table th:nth-child(10),.team-table th:nth-child(11),
+.team-table th:nth-child(12),.team-table th:nth-child(13){width:5%}
+}
+.section-title{font-size:17px;font-weight:900;margin:20px 0 10px}
+.section-title:first-child{margin-top:0}
+.leaders{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:6px}
+@media (max-width:640px){.leaders{grid-template-columns:1fr}}
+.leader{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px}
+.leader .l-label{font-size:12.5px;font-weight:900;color:var(--accent);letter-spacing:.06em}
+.leader .l-name{font-size:21px;font-weight:900;margin:3px 0}
+.leader .l-val{font-size:14px;color:var(--muted);font-weight:700}
+.result-line{font-size:16px;font-weight:700;line-height:1.8}
+.result-line .big{font-size:26px;font-weight:900}
+.summary-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn-ghost{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;min-height:48px;padding:8px 20px;font-weight:900;font-size:15px}
+.btn-danger{background:transparent;border:1.5px solid var(--bad);color:var(--bad);border-radius:10px;min-height:48px;padding:8px 20px;font-weight:900;font-size:15px}
+
+/* ---- bottom action bar ---- */
+.action-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);
+border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(16,28,46,.10);
+padding:10px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.action-inner{max-width:1440px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.now-info{flex:1;min-width:0;font-weight:900;font-size:15.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-info .dim{color:var(--muted);font-weight:700;font-size:13.5px}
+.action-bar .btn-ghost{min-height:50px;padding:8px 16px}
+.end-btn{background:var(--accent);color:#fff;border:0;border-radius:11px;min-height:54px;
+padding:10px 26px;font-size:17px;font-weight:900;white-space:nowrap}
+.end-btn:active{background:var(--accent-dark)}
+.action-bar .btn-ghost{white-space:nowrap}
+@media (max-width:640px){
+.now-info .dim{display:none}
+.now-info .tf-info{display:none}
+.now-info{font-size:13px;white-space:normal;line-height:1.4;overflow:visible;text-overflow:clip}
+.action-bar{padding-left:10px;padding-right:10px}
+.action-inner{gap:6px}
+.mic-bar-btn{width:46px}
+.end-btn{padding:10px;font-size:14.5px}
+.action-bar .btn-ghost{padding:8px}
+#finish-btn{display:none}
+.tabs button{min-width:0;font-size:14.5px;padding:8px 4px}
+}
+
+/* ---- modal & toast ---- */
+.modal-back{position:fixed;inset:0;background:rgba(10,18,30,.55);z-index:50;
+display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{background:var(--panel);border-radius:16px;padding:22px;max-width:440px;width:100%;box-shadow:var(--shadow)}
+.modal h3{margin:0 0 8px;font-size:19px;font-weight:900}
+.modal p{margin:0 0 18px;color:var(--muted);line-height:1.7;font-size:15px}
+.modal .m-btns{display:flex;flex-direction:column;gap:10px}
+.modal .m-btns button{min-height:50px;border-radius:11px;font-weight:900;font-size:15.5px}
+.export-modal{max-width:660px;max-height:calc(100dvh - 36px);overflow:auto}
+.export-modal .m-btns{display:grid;grid-template-columns:1fr 1fr}
+#export-text{width:100%;height:min(36dvh,320px);min-height:140px;border:1px solid var(--line);
+border-radius:11px;background:var(--chip);color:var(--ink);padding:12px;margin-bottom:14px;
+font:inherit;font-size:13.5px;line-height:1.65;white-space:pre;overflow:auto;resize:vertical}
+.image-modal{max-width:920px;max-height:calc(100dvh - 36px);overflow:auto}
+/* ---- 賽後批次送回：傳給主人 ---- */
+.send-modal{max-width:660px;max-height:calc(100dvh - 36px);overflow:auto}
+.send-meta{background:var(--chip);border:1px solid var(--line);border-radius:11px;
+padding:10px 14px;font-size:14px;font-weight:700;line-height:1.7;margin-bottom:12px;
+overflow-wrap:anywhere}
+.send-status{border-radius:11px;padding:12px 14px;font-size:15px;font-weight:900;
+line-height:1.65;margin-bottom:14px;background:var(--warn-bg);color:var(--warn-ink)}
+.send-status.ok{background:var(--court-bg);color:var(--court-ink)}
+.send-status.err{background:var(--danger-bg);color:var(--danger-ink)}
+.send-steps{display:grid;gap:10px}
+.send-steps button,.send-steps .send-download{min-height:56px;border-radius:11px;
+font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;
+text-align:center;text-decoration:none;padding:10px 16px}
+.send-steps button:disabled{opacity:.5;cursor:wait}
+#send-text{width:100%;height:min(23dvh,220px);min-height:104px;border:1px solid var(--line);
+border-radius:11px;background:var(--chip);color:var(--ink);padding:12px;
+font:inherit;font-size:13px;line-height:1.6;white-space:pre;overflow:auto;resize:vertical}
+.send-btn-big{font-size:17px;min-height:56px;padding:10px 30px}
+.winner-banner .winner-send-btn{background:var(--navy);color:#fff;min-height:48px;font-size:16px}
+.image-modal .m-btns{display:grid;grid-template-columns:1fr 1fr}
+.image-modal #image-close{grid-column:span 2}
+.image-preview-wrap{background:#fff;border:1px solid var(--line);border-radius:12px;
+overflow:auto;margin-bottom:14px;-webkit-overflow-scrolling:touch}
+#image-preview{display:block;width:100%;height:auto}
+.winner-banner .winner-image-btn{background:var(--navy);color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+transform:translateX(-50%) translateY(16px);background:var(--navy);color:#fff;font-weight:700;
+padding:12px 22px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:60;
+max-width:92vw;text-align:center;font-size:15px}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+[hidden]{display:none!important}
+.js-warning{background:#c92a2a;color:#fff;border:3px solid #7a0d0d;border-radius:12px;
+padding:16px 18px;font-size:17px;font-weight:900;line-height:1.7;margin-bottom:12px}
+.js-warning-top{position:sticky;top:8px;z-index:70;box-shadow:0 6px 20px rgba(122,13,13,.45)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="js-warning js-warning-top" id="js-warning">
+互動功能尚未啟動：請改用 Chrome、Safari 或 Edge 瀏覽器直接開啟此 HTML 檔案，不要在「檔案」App 預覽或純文字檢視器中開啟。
+</div>
+<script>document.getElementById('js-warning')?.remove();</script>
+
+<div class="rotate-hint">建議橫向使用手機／平板，記錄數據與瀏覽表格更順手</div>
+
+<section class="match-info" aria-label="比賽資訊">
+<div class="field f-name">
+<label for="m-name">比賽名稱</label>
+<input id="m-name" type="text" placeholder="例：校際盃八強賽" autocomplete="off">
+</div>
+<div class="field">
+<label for="m-date">日期</label>
+<input id="m-date" type="date">
+</div>
+<div class="field">
+<label for="m-time">時間</label>
+<input id="m-time" type="time">
+</div>
+<div class="field">
+<label for="m-home">我方隊名</label>
+<input id="m-home" type="text" value="我方" autocomplete="off">
+</div>
+<div class="field">
+<label for="m-away">對手隊名</label>
+<input id="m-away" type="text" value="對手" autocomplete="off">
+</div>
+<div class="field f-period">
+<label for="m-period-minutes">每節比賽分鐘數</label>
+<select id="m-period-minutes" aria-label="每節比賽分鐘數">
+<option value="8">8 分鐘（犯滿 4・團犯 3 黃 4 紅）</option>
+<option value="10" selected>10 分鐘（犯滿 5・團犯 4 黃 5 紅）</option>
+</select>
+</div>
+<button type="button" class="save-status" id="save-status" title="查看本機保存的歷史比賽">已自動保存到本機</button>
+</section>
+
+<section class="scoreboard" aria-label="記分牌">
+<div class="team-score">
+<div class="tname" id="sb-home-name">我方</div>
+<div class="tscore" id="sb-home-score">0</div>
+<span class="lead-tag" id="sb-home-tag"></span>
+</div>
+<div class="sb-center">
+<div class="quarters" id="sb-quarters"></div>
+<div class="opp-ctrl">
+<div class="opp-ctrl-head">
+<span id="opp-ctrl-label">對手 Q1 得分</span>
+<span class="opp-val" id="opp-val">0</span>
+</div>
+<div class="opp-btns" role="group" aria-label="對手本節加減分">
+<button type="button" data-opp="1" aria-label="對手本節加1分">+1分</button>
+<button type="button" data-opp="2" aria-label="對手本節加2分">+2分</button>
+<button type="button" data-opp="3" aria-label="對手本節加3分">+3分</button>
+<button type="button" class="opp-minus" id="opp-minus-btn" data-opp="-1" aria-label="對手本節減1分" disabled>−1分</button>
+</div>
+</div>
+</div>
+<div class="team-score away">
+<div class="tname" id="sb-away-name">對手</div>
+<div class="tscore" id="sb-away-score">0</div>
+<span class="lead-tag" id="sb-away-tag"></span>
+</div>
+</section>
+
+<div class="winner-banner" id="winner-banner" hidden></div>
+
+<section class="clock-panel" id="clock-panel" aria-label="比賽計時與上場時間">
+<div class="clock-main">
+<div class="clock-label"><span id="clock-period">Q1</span> 剩餘時間<span id="clock-status">已暫停</span></div>
+<div class="clock-time" data-clock-time="">10:00</div>
+</div>
+<div class="clock-btns">
+<button type="button" class="clock-toggle" id="clock-toggle-btn" aria-label="開始或暫停比賽計時">開始計時</button>
+<button type="button" data-clock-adjust="-60" aria-label="剩餘時間減1分鐘">−1:00</button>
+<button type="button" data-clock-adjust="-10" aria-label="剩餘時間減10秒">−0:10</button>
+<button type="button" data-clock-adjust="10" aria-label="剩餘時間加10秒">+0:10</button>
+<button type="button" data-clock-adjust="60" aria-label="剩餘時間加1分鐘">+1:00</button>
+<button type="button" id="clock-reset-btn">重設本節</button>
+</div>
+<p class="clock-note">計時進行中，標記在場上的五人會自動累計<b>上場時間</b>；比賽暫停、換人時，記得同步按「暫停計時」與「換下場／換上場」。也可以用語音說「開始計時」「暫停計時」。忘記按計時，可在「加減修正」逐位調整上場時間；延長賽計時預設 5 分鐘。</p>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="功能分頁">
+<button type="button" role="tab" data-tab="record" aria-selected="true">記錄數據</button>
+<button type="button" role="tab" data-tab="team" aria-selected="false">團隊每節</button>
+<button type="button" role="tab" data-tab="summary" aria-selected="false">比賽總表</button>
+<button type="button" role="tab" data-tab="history" aria-selected="false">歷史比賽</button>
+</nav>
+
+<section id="tab-record">
+<div class="panel voice-panel" id="voice-panel">
+<div class="voice-actions">
+<button type="button" class="voice-btn" id="voice-btn" aria-pressed="false" aria-label="語音登記">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path><path d="M8.5 21h7"></path></svg>
+<span id="voice-btn-label">語音登記</span>
+<small id="voice-btn-sub">點按後直接說</small>
+</button>
+<button type="button" class="voice-alt-btn" id="voice-alt-btn" aria-pressed="false">鍵盤聽寫登記</button>
+</div>
+<div class="voice-main">
+<div class="voice-status" id="voice-status" role="status">先把球員加入名單（背號要對得上），再點「語音登記」直接說，例如「7號2分命中」，就會自動登記；沒進請說「7號三分沒進」。</div>
+<div class="voice-examples" aria-label="語音說法範例">
+<button type="button" data-voice-example="7號2分命中">7號2分命中</button>
+<button type="button" data-voice-example="7號三分沒進">7號三分沒進</button>
+<button type="button" data-voice-example="7號罰球命中">7號罰球命中</button>
+<button type="button" data-voice-example="7號防守籃板">7號防守籃板</button>
+<button type="button" data-voice-example="7號助攻">7號助攻</button>
+<button type="button" data-voice-example="7號技術犯規第一類">7號技術犯規第一類</button>
+<button type="button" data-voice-example="7號惡性犯規">7號惡性犯規</button>
+<button type="button" data-voice-example="7號奪權犯規">7號奪權犯規</button>
+<button type="button" data-voice-example="團隊失誤">團隊失誤</button>
+<button type="button" data-voice-example="對手2分">對手2分</button>
+<button type="button" data-voice-example="7號2分命中修正">7號2分命中修正</button>
+<button type="button" data-voice-example="復原">復原</button>
+<button type="button" data-voice-example="開始計時">開始計時</button>
+<button type="button" data-voice-example="暫停計時">暫停計時</button>
+</div>
+<div class="voice-text-form" id="voice-text-form">
+<input id="voice-text" type="text" lang="zh-TW" placeholder="聽寫／打字：7號2分命中" aria-label="聽寫或打字登記數據" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+<button type="button" class="btn-ghost" id="voice-submit-btn">登記</button>
+</div>
+<div class="voice-preview" id="voice-preview" aria-live="polite"></div>
+<div class="voice-hint" id="voice-hint">iPhone 請優先用「鍵盤聽寫登記」，這是最穩定的方式。網頁語音辨識在 iPhone 上常常被系統擋下：需要開啟 Siri 與「設定 → 一般 → 鍵盤 → 啟用聽寫」，而且要用 Safari 直接開啟本頁，LINE／FB 等 App 內建瀏覽器、主畫面捷徑開啟都不支援網頁語音辨識（鍵盤聽寫則都可以）。</div>
+</div>
+</div>
+
+<div class="record-grid">
+<div class="panel">
+<h2>球員名單</h2>
+<div class="add-form" id="add-form">
+<input id="add-num" type="text" inputmode="numeric" placeholder="背號" aria-label="新增球員背號" maxlength="3">
+<input id="add-name" type="text" placeholder="球員姓名" aria-label="新增球員姓名" autocomplete="off">
+<button class="btn-primary" type="button" id="add-player-btn">新增</button>
+</div>
+<p class="roster-note" id="roster-note" hidden>點選球員卡片可切換記錄對象；按右側「換下場／換上場」調整<b>場上五人</b>（影響上場時間與正負值）。</p>
+<ul class="roster" id="roster"></ul>
+<p class="empty-note" id="roster-empty">還沒有球員。輸入背號和姓名按「新增」，前五位會自動列為場上五人，之後新增的列為替補；再點選球員即可用大按鍵記錄數據。</p>
+</div>
+<div class="panel" id="pad-panel"></div>
+</div>
+</section>
+
+<section id="tab-team" hidden></section>
+<section id="tab-summary" hidden></section>
+<section id="tab-history" hidden></section>
+
+</div>
+
+<div class="action-bar">
+<div class="action-inner">
+<div class="now-info" id="now-info"></div>
+<button type="button" class="mic-bar-btn" id="voice-btn-bar" aria-pressed="false" aria-label="語音登記" title="語音登記">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path><path d="M12 17.5V21"></path><path d="M8.5 21h7"></path></svg>
+</button>
+<button type="button" class="btn-ghost" id="correct-btn" aria-pressed="false" aria-label="按錯了，修正：開啟修正模式扣回數據" title="按錯了，修正">修正</button>
+<button type="button" class="btn-ghost" id="undo-btn">復原</button>
+<button type="button" class="btn-ghost" id="finish-btn">結束比賽</button>
+<button type="button" class="end-btn" id="end-period-btn">結束 Q1，進入 Q2</button>
+</div>
+</div>
+
+<!-- Modals -->
+<div class="modal-back" id="send-modal" hidden>
+<div class="modal send-modal" role="dialog" aria-modal="true" aria-labelledby="send-modal-title">
+<h3 id="send-modal-title">傳給主人／下載 JSON</h3>
+<p>獨立網頁版已解除 Muse 沙箱限制，可以直接下載標準 <b>.json</b> 比賽數據檔（與原版格式完全相容），也可以複製文字貼到 LINE 或透過手機分享傳送。</p>
+<div class="send-meta" id="send-meta"></div>
+<div class="send-status" id="send-status"></div>
+<div class="send-steps">
+<button type="button" class="btn-good" id="send-download-json">下載本場比賽數據（.json 檔）</button>
+<button type="button" class="btn-primary" id="send-share-file">① 手機分享 JSON 檔案（不行自動改文字／複製）</button>
+<button type="button" class="btn-ghost" id="send-share-text">② 直接分享文字（摘要＋完整數據）</button>
+<textarea id="send-text" readonly aria-label="完整比賽數據文字"></textarea>
+<button type="button" class="btn-ghost" id="send-copy">③ 複製數據（貼到 LINE）</button>
+<a class="btn-ghost send-download" id="send-download-txt" href="#" download="match.txt">④ 下載文字＋JSON 備份檔（.txt）</a>
+<button type="button" class="btn-ghost" id="send-close">關閉</button>
+</div>
+</div>
+</div>
+
+<div class="modal-back" id="export-modal" hidden>
+<div class="modal export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+<h3 id="export-modal-title">匯出比賽文字總表</h3>
+<p>可複製文字直接貼到 LINE，或下載成 .txt 文字檔保存。</p>
+<textarea id="export-text" readonly aria-label="比賽文字總表"></textarea>
+<div class="m-btns">
+<button type="button" class="btn-primary" id="export-download-txt">下載 .txt 檔案</button>
+<button type="button" class="btn-ghost" id="export-copy">複製文字</button>
+<button type="button" class="btn-ghost" id="export-close" style="grid-column:span 2">關閉</button>
+</div>
+</div>
+</div>
+
+<div class="modal-back" id="image-modal" hidden>
+<div class="modal image-modal" role="dialog" aria-modal="true" aria-labelledby="image-modal-title">
+<h3 id="image-modal-title">比賽數據圖片</h3>
+<p>完整表格已生成高解析度圖片。點「下載 PNG 圖片」保存；若手機上想直接存相簿，也可長按下方圖片儲存。</p>
+<div class="image-preview-wrap">
+<img id="image-preview" alt="比賽數據總表圖片">
+</div>
+<div class="m-btns">
+<button type="button" class="btn-primary" id="image-download">下載 PNG 圖片</button>
+<button type="button" class="btn-ghost" id="image-share">分享圖片</button>
+<button type="button" class="btn-ghost" id="image-close">關閉</button>
+</div>
+</div>
+</div>
+
+<div class="modal-back" id="reset-modal" hidden>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+<h3 id="reset-modal-title">開始新的一場／重置</h3>
+<p>目前這場已自動保存到本機，開始新的一場後仍可在「歷史比賽」開啟。可以保留球員名單記錄下一場，或空白重新開始。</p>
+<div class="m-btns">
+<button type="button" class="btn-primary" id="reset-keep-roster">保留名單，開始新的一場</button>
+<button type="button" class="btn-ghost" id="reset-blank">空白開始新的一場</button>
+<button type="button" class="btn-danger" id="reset-delete-cur">刪除目前這場並重新開始</button>
+<button type="button" class="btn-ghost" id="reset-cancel">取消</button>
+</div>
+</div>
+</div>
+
+<input type="file" id="import-file-input" accept=".json,.txt,application/json,text/plain" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+const APP_ID = 'lanqiu-gongshou-share';
+const STORAGE_KEY = 'lanqiu-gongshou-share:games:v2';
+const CURRENT_ID_KEY = 'lanqiu-gongshou-share:currentId:v2';
+
+const STAT_KEYS = [
+  'fg2a','fg2m','fg3a','fg3m','fta','ftm',
+  'orb','drb','ast','stl','blk','tov','pf',
+  'tech1','tech2','stopF','malF','dqF'
+];
+
+const STAT_LABELS = {
+  fg2a: '2分出手', fg2m: '2分命中',
+  fg3a: '3分出手', fg3m: '3分命中',
+  fta: '罰球出手', ftm: '罰球命中',
+  orb: '進攻籃板', drb: '防守籃板',
+  ast: '助攻', stl: '抄截', blk: '阻攻', tov: '失誤', pf: '個人犯規',
+  tech1: '技術犯規（第一類）', tech2: '技術犯規（第二類）',
+  stopF: '阻斷犯規', malF: '惡性犯規', dqF: '奪權犯規'
+};
+
+const OTHER_STATS = [
+  { key: 'orb', label: '進攻籃板' },
+  { key: 'drb', label: '防守籃板' },
+  { key: 'ast', label: '助攻' },
+  { key: 'stl', label: '抄截' },
+  { key: 'blk', label: '阻攻' },
+  { key: 'tov', label: '失誤' },
+  { key: 'pf',  label: '犯規' }
+];
+
+const SPECIAL_FOULS = [
+  { key: 'tech1', label: '技術犯規（第一類）', sub: '2次取消資格' },
+  { key: 'tech2', label: '技術犯規（第二類）', sub: '計入個人犯規' },
+  { key: 'stopF', label: '阻斷犯規', sub: '計入個人犯規' },
+  { key: 'malF',  label: '惡性犯規', sub: '2次／與T1各1取消資格' },
+  { key: 'dqF',   label: '奪權犯規', sub: '1次即取消資格', dq: true }
+];
+
+const TEAM_STAT_META = [
+  { key: 'orb', label: '團隊進攻籃板' },
+  { key: 'drb', label: '團隊防守籃板' },
+  { key: 'tov', label: '團隊失誤' }
+];
+
+/* ================= Utilities ================= */
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function pad2(n) { return String(Math.floor(Math.max(0, n))).padStart(2, '0'); }
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function nowTimeStr() {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function nowHmsStr() {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
+function fmtShortDateTime(ts) {
+  const d = new Date(ts || Date.now());
+  return `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function fmtClock(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
+}
+
+function fmtPct(m, a) {
+  if (!a) return '—';
+  return `${Math.round((m / a) * 100)}%`;
+}
+
+function fmtPM(v) {
+  if (v > 0) return `+${v}`;
+  return String(v);
+}
+
+function pmClass(v) {
+  if (v > 0) return 'pm-pos';
+  if (v < 0) return 'pm-neg';
+  return 'pm-zero';
+}
+
+function genGameId() {
+  return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+}
+
+function sanitizeFilename(name) {
+  return String(name || 'match').replace(/[\\/:*?"<>|\r\n]+/g, '_').replace(/\s+/g, '_').slice(0, 80) || 'match';
+}
+
+function blankStats() {
+  const o = {};
+  for (const k of STAT_KEYS) o[k] = 0;
+  return o;
+}
+
+function blankTeamPeriod() {
+  return { orb: 0, drb: 0, tov: 0 };
+}
+
+function getRules(periodMinutes) {
+  const mins = Number(periodMinutes) === 8 ? 8 : 10;
+  return mins === 8
+    ? { mins: 8, foulLimit: 4, foulWarn: 3, tfWarn: 3, tfFull: 4, periodSec: 480, otSec: 300 }
+    : { mins: 10, foulLimit: 5, foulWarn: 4, tfWarn: 4, tfFull: 5, periodSec: 600, otSec: 300 };
+}
+
+function periodDefaultSec(pIdx, periodMinutes) {
+  const r = getRules(periodMinutes);
+  return pIdx < 4 ? r.periodSec : r.otSec;
+}
+
+function createFreshState(keepPlayersFrom = null, prevMatch = null) {
+  const mins = prevMatch ? (Number(prevMatch.periodMinutes) === 8 ? 8 : 10) : 10;
+  const r = getRules(mins);
+  const periods = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const players = Array.isArray(keepPlayersFrom)
+    ? keepPlayersFrom.map((p, idx) => ({
+        id: idx + 1,
+        name: String(p.name || '').trim() || `球員${idx + 1}`,
+        num: String(p.num ?? '').trim(),
+        stats: periods.map(() => blankStats()),
+        onCourt: idx < 5,
+        playSeconds: 0
+      }))
+    : [];
+  return {
+    match: {
+      name: '',
+      date: todayStr(),
+      time: nowTimeStr(),
+      home: prevMatch?.home ? String(prevMatch.home) : '我方',
+      away: prevMatch?.away ? String(prevMatch.away) : '對手',
+      periodMinutes: mins
+    },
+    periods,
+    current: 0,
+    maxReached: 0,
+    opp: [0, 0, 0, 0],
+    teamStats: periods.map(() => blankTeamPeriod()),
+    players,
+    selectedId: players.length ? players[0].id : null,
+    finished: false,
+    history: [],
+    scoreEvents: [],
+    plusMinusTracked: true,
+    clock: {
+      remaining: [r.periodSec, r.periodSec, r.periodSec, r.periodSec],
+      period: 0
+    },
+    playTimeTracked: true
+  };
+}
+
+function normalizeState(raw) {
+  const base = createFreshState();
+  if (!raw || typeof raw !== 'object') return base;
+  const m = raw.match || {};
+  const mins = Number(m.periodMinutes) === 8 ? 8 : 10;
+  const r = getRules(mins);
+  const periods = Array.isArray(raw.periods) && raw.periods.length >= 4
+    ? raw.periods.map((x, i) => String(x || (i < 4 ? `Q${i + 1}` : (i === 4 ? 'OT' : `OT${i - 3}`))))
+    : ['Q1', 'Q2', 'Q3', 'Q4'];
+  const pLen = periods.length;
+  const opp = Array.from({ length: pLen }, (_, i) => Math.max(0, Number(raw.opp?.[i]) || 0));
+  const teamStats = Array.from({ length: pLen }, (_, i) => ({
+    orb: Math.max(0, Number(raw.teamStats?.[i]?.orb) || 0),
+    drb: Math.max(0, Number(raw.teamStats?.[i]?.drb) || 0),
+    tov: Math.max(0, Number(raw.teamStats?.[i]?.tov) || 0)
+  }));
+  const players = Array.isArray(raw.players) ? raw.players.map((p, idx) => {
+    const stArr = Array.from({ length: pLen }, (_, pi) => {
+      const s = blankStats();
+      const src = p.stats?.[pi] || {};
+      for (const k of STAT_KEYS) s[k] = Math.max(0, Number(src[k]) || 0);
+      if (s.fg2a < s.fg2m) s.fg2a = s.fg2m;
+      if (s.fg3a < s.fg3m) s.fg3a = s.fg3m;
+      if (s.fta < s.ftm) s.fta = s.ftm;
+      return s;
+    });
+    return {
+      id: Number(p.id) || (idx + 1),
+      name: String(p.name || '').trim() || `球員${idx + 1}`,
+      num: String(p.num ?? '').trim(),
+      stats: stArr,
+      onCourt: Boolean(p.onCourt),
+      playSeconds: Math.max(0, Math.floor(Number(p.playSeconds) || 0))
+    };
+  }) : [];
+  const current = Math.min(pLen - 1, Math.max(0, Number(raw.current) || 0));
+  const maxReached = Math.min(pLen - 1, Math.max(current, Number(raw.maxReached) || 0));
+  const rem = Array.from({ length: pLen }, (_, i) => {
+    const v = raw.clock?.remaining?.[i];
+    return typeof v === 'number' && !Number.isNaN(v) ? Math.max(0, Math.floor(v)) : (i < 4 ? r.periodSec : r.otSec);
+  });
+  let selectedId = raw.selectedId != null ? Number(raw.selectedId) : null;
+  if (selectedId != null && !players.some(p => p.id === selectedId)) {
+    selectedId = players.length ? players[0].id : null;
+  }
+  return {
+    match: {
+      name: String(m.name || ''),
+      date: String(m.date || todayStr()),
+      time: String(m.time || nowTimeStr()),
+      home: String(m.home || '我方'),
+      away: String(m.away || '對手'),
+      periodMinutes: mins
+    },
+    periods,
+    current,
+    maxReached,
+    opp,
+    teamStats,
+    players,
+    selectedId,
+    finished: Boolean(raw.finished),
+    history: Array.isArray(raw.history) ? raw.history : [],
+    scoreEvents: Array.isArray(raw.scoreEvents) ? raw.scoreEvents : [],
+    plusMinusTracked: raw.plusMinusTracked !== false,
+    clock: { remaining: rem, period: current },
+    playTimeTracked: raw.playTimeTracked !== false
+  };
+}
+
+/* ================= Derived Stats ================= */
+
+function playerPeriodPts(st) {
+  if (!st) return 0;
+  return (st.fg2m || 0) * 2 + (st.fg3m || 0) * 3 + (st.ftm || 0);
+}
+
+function playerTotals(p) {
+  const t = blankStats();
+  for (const st of p.stats) {
+    for (const k of STAT_KEYS) t[k] += (st[k] || 0);
+  }
+  t.points = playerPeriodPts(t);
+  t.rebounds = t.orb + t.drb;
+  return t;
+}
+
+function getFoulStatus(p, periodMinutes) {
+  const t = playerTotals(p);
+  const r = getRules(periodMinutes);
+  const reasons = [];
+  if (t.dqF >= 1) reasons.push('奪權犯規 1 次');
+  if (t.tech1 >= 2) reasons.push(`技術犯規（第一類）達 ${t.tech1} 次`);
+  if (t.malF >= 2) reasons.push(`惡性犯規達 ${t.malF} 次`);
+  if (t.tech1 >= 1 && t.malF >= 1) reasons.push('技術犯規（第一類）與惡性犯規各 1 次');
+  const ejected = reasons.length > 0;
+  const fouledOut = t.pf >= r.foulLimit;
+  const locked = ejected || fouledOut;
+  const warn = !locked && t.pf >= r.foulWarn;
+  return {
+    ejected,
+    ejectReason: reasons.join('、'),
+    fouledOut,
+    locked,
+    warn,
+    pf: t.pf,
+    limit: r.foulLimit
+  };
+}
+
+function periodHomeScore(st, pIdx) {
+  let sum = 0;
+  for (const p of st.players) sum += playerPeriodPts(p.stats[pIdx]);
+  return sum;
+}
+
+function periodTeamFouls(st, pIdx) {
+  let sum = 0;
+  for (const p of st.players) sum += (p.stats[pIdx]?.pf || 0);
+  return sum;
+}
+
+function periodTeamAgg(st, pIdx) {
+  const agg = blankStats();
+  for (const p of st.players) {
+    const ps = p.stats[pIdx] || {};
+    for (const k of STAT_KEYS) agg[k] += (ps[k] || 0);
+  }
+  const ts = st.teamStats[pIdx] || blankTeamPeriod();
+  agg.orb += (ts.orb || 0);
+  agg.drb += (ts.drb || 0);
+  agg.tov += (ts.tov || 0);
+  agg.points = playerPeriodPts(agg);
+  agg.rebounds = agg.orb + agg.drb;
+  agg.teamFouls = periodTeamFouls(st, pIdx);
+  return agg;
+}
+
+function allTeamTotals(st) {
+  const tot = blankStats();
+  let teamFouls = 0;
+  for (let i = 0; i < st.periods.length; i++) {
+    const a = periodTeamAgg(st, i);
+    for (const k of STAT_KEYS) tot[k] += a[k];
+    teamFouls += a.teamFouls;
+  }
+  tot.points = playerPeriodPts(tot);
+  tot.rebounds = tot.orb + tot.drb;
+  tot.teamFouls = teamFouls;
+  return tot;
+}
+
+function totalHomeScore(st) {
+  let s = 0;
+  for (let i = 0; i < st.periods.length; i++) s += periodHomeScore(st, i);
+  return s;
+}
+
+function totalAwayScore(st) {
+  return st.opp.reduce((a, b) => a + (Number(b) || 0), 0);
+}
+
+function playerPlusMinus(st, playerId) {
+  let pm = 0;
+  for (const ev of st.scoreEvents) {
+    if (Array.isArray(ev.lineupIds) && ev.lineupIds.includes(playerId)) {
+      pm += (Number(ev.points) || 0);
+    }
+  }
+  return pm;
+}
+
+function sortedPlayersByPoints(st) {
+  return [...st.players].sort((a, b) => {
+    const ta = playerTotals(a);
+    const tb = playerTotals(b);
+    if (tb.points !== ta.points) return tb.points - ta.points;
+    if (tb.rebounds !== ta.rebounds) return tb.rebounds - ta.rebounds;
+    if (tb.ast !== ta.ast) return tb.ast - ta.ast;
+    return (Number(a.num) || 999) - (Number(b.num) || 999);
+  });
+}
+
+/* ================= Store & App State ================= */
+
+let storageAvailable = true;
+let games = []; // [{ id, updatedAt, state }]
+let currentGameId = null;
+let state = createFreshState();
+
+let activeTab = 'record';
+let correctMode = false;
+let adjustMode = false;
+let adjustPeriod = 0;
+let adjustPlayerId = null;
+
+let clockRunning = false;
+let clockInterval = null;
+let clockTickCount = 0;
+
+let toastTimer = null;
+let lastBlobUrls = [];
+
+function showToast(msg, ms = 2600) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed) && parsed.length) {
+      games = parsed
+        .filter(g => g && g.id && g.state)
+        .map(g => ({
+          id: String(g.id),
+          updatedAt: Number(g.updatedAt) || Date.now(),
+          state: normalizeState(g.state)
+        }));
+    }
+    const savedId = localStorage.getItem(CURRENT_ID_KEY);
+    if (savedId && games.some(g => g.id === savedId)) {
+      currentGameId = savedId;
+    } else if (games.length) {
+      games.sort((a, b) => b.updatedAt - a.updatedAt);
+      currentGameId = games[0].id;
+    }
+  } catch (e) {
+    storageAvailable = false;
+    games = [];
+  }
+
+  if (!games.length) {
+    currentGameId = genGameId();
+    state = createFreshState();
+    games = [{ id: currentGameId, updatedAt: Date.now(), state }];
+    persistStore(false);
+  } else {
+    const cur = games.find(g => g.id === currentGameId) || games[0];
+    currentGameId = cur.id;
+    state = cur.state;
+  }
+  adjustPeriod = state.current;
+  adjustPlayerId = state.selectedId;
+}
+
+function persistStore(updateStatus = true) {
+  const now = Date.now();
+  const idx = games.findIndex(g => g.id === currentGameId);
+  if (idx >= 0) {
+    games[idx].state = state;
+    games[idx].updatedAt = now;
+  } else {
+    games.unshift({ id: currentGameId, updatedAt: now, state });
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+    localStorage.setItem(CURRENT_ID_KEY, currentGameId);
+    storageAvailable = true;
+  } catch (e) {
+    storageAvailable = false;
+  }
+  if (updateStatus) renderSaveStatus();
+}
+
+function getCurrentGameEntry() {
+  const found = games.find(g => g.id === currentGameId);
+  return found || { id: currentGameId, updatedAt: Date.now(), state };
+}
+
+function renderSaveStatus() {
+  const el = $('#save-status');
+  if (!el) return;
+  if (storageAvailable) {
+    el.classList.remove('unavailable');
+    el.textContent = `已自動保存到本機 ${nowHmsStr()}・歷史比賽 ${games.length} 場`;
+  } else {
+    el.classList.add('unavailable');
+    el.textContent = `瀏覽器無法寫入本機保存・請下載 JSON 備份`;
+  }
+}
+
+/* ================= Export / JSON Builders ================= */
+
+function buildRecordsArray(st) {
+  const playerMap = new Map(st.players.map(p => [p.id, p]));
+  return (st.history || []).map((h, i) => {
+    const pLabel = st.periods[h.period] || `Q${(h.period || 0) + 1}`;
+    if (h.type === 'player') {
+      const p = playerMap.get(h.playerId);
+      const pInfo = p ? { num: p.num, name: p.name } : { num: '?', name: '已刪除球員' };
+      const parts = [];
+      for (const [k, v] of Object.entries(h.deltas || {})) {
+        if (!v) continue;
+        parts.push(`${STAT_LABELS[k] || k} ${v > 0 ? '+' + v : v}`);
+      }
+      const pTag = pInfo.num ? `#${pInfo.num} ${pInfo.name}` : pInfo.name;
+      return {
+        seq: i + 1,
+        period: pLabel,
+        type: 'player',
+        player: pInfo,
+        description: `${pLabel} ${pTag} ${parts.join('、')}`,
+        deltas: h.deltas || null,
+        key: null,
+        points: null,
+        correct: Boolean(h.correct)
+      };
+    }
+    if (h.type === 'team') {
+      const label = TEAM_STAT_META.find(m => m.key === h.key)?.label || h.key;
+      const d = Number(h.delta) || 0;
+      return {
+        seq: i + 1,
+        period: pLabel,
+        type: 'team',
+        player: null,
+        description: `${pLabel} ${label} ${d > 0 ? '+' + d : d}`,
+        deltas: null,
+        key: h.key || null,
+        points: null,
+        correct: Boolean(h.correct)
+      };
+    }
+    if (h.type === 'opp') {
+      const pts = Number(h.points) || 0;
+      return {
+        seq: i + 1,
+        period: pLabel,
+        type: 'opp',
+        player: null,
+        description: `${pLabel} 對手得分 ${pts > 0 ? '+' + pts : pts} 分`,
+        deltas: null,
+        key: null,
+        points: pts,
+        correct: Boolean(h.correct)
+      };
+    }
+    return {
+      seq: i + 1,
+      period: pLabel,
+      type: h.type || 'other',
+      player: null,
+      description: `${pLabel} 紀錄`,
+      deltas: null,
+      key: null,
+      points: null,
+      correct: Boolean(h.correct)
+    };
+  });
+}
+
+function buildSummaryText(st) {
+  const m = st.match;
+  const r = getRules(m.periodMinutes);
+  const home = m.home || '我方';
+  const away = m.away || '對手';
+  const hScore = totalHomeScore(st);
+  const aScore = totalAwayScore(st);
+  const titleLine = m.name ? `籃球比賽總表｜${m.name}` : '籃球比賽總表';
+  const infoLine = `${m.date} ${m.time} 每節 ${r.mins} 分鐘（犯滿 ${r.foulLimit} 次） 團隊犯規滿 ${r.tfWarn} 次黃色提醒、${r.tfFull} 次以上紅色提醒`;
+  const scoreLine = `${home} ${hScore}: ${aScore} ${away}` + (st.finished ? (hScore > aScore ? `（${home} 獲勝）` : hScore < aScore ? `（${away} 獲勝）` : '（平手）') : '');
+  const qScores = st.periods.map((lb, i) => `${lb} ${periodHomeScore(st, i)}:${st.opp[i] || 0}`).join('、');
+
+  const lines = [titleLine, infoLine, scoreLine, `每節比分：${qScores}`, '', '球員數據（依得分排序）'];
+  const sorted = sortedPlayersByPoints(st);
+  for (const p of sorted) {
+    const t = playerTotals(p);
+    const pm = playerPlusMinus(st, p.id);
+    const tag = p.num ? `#${p.num} ${p.name}` : p.name;
+    const perPts = st.periods.map((lb, i) => `${lb} ${playerPeriodPts(p.stats[i])}`).join('、');
+    const specialParts = [];
+    for (const sf of SPECIAL_FOULS) {
+      if (t[sf.key] > 0) specialParts.push(`${sf.label}${t[sf.key]}`);
+    }
+    const specialStr = specialParts.length ? `（${specialParts.join('、')}）` : '';
+    lines.push(
+      `${tag}｜上場時間 ${fmtClock(p.playSeconds)}｜得分 ${t.points}｜正負值 ${fmtPM(pm)}（${perPts}）｜` +
+      `2分 ${t.fg2m}/${t.fg2a}（${fmtPct(t.fg2m, t.fg2a)}） ` +
+      `3分 ${t.fg3m}/${t.fg3a}（${fmtPct(t.fg3m, t.fg3a)}） ` +
+      `罰球 ${t.ftm}/${t.fta}（${fmtPct(t.ftm, t.fta)}）｜` +
+      `進攻籃板 ${t.orb} 防守籃板 ${t.drb} 總籃板 ${t.rebounds}｜` +
+      `助攻 ${t.ast} 抄截 ${t.stl} 阻攻 ${t.blk} 失誤 ${t.tov} 犯規 ${t.pf}${specialStr}`
+    );
+  }
+
+  const tt = allTeamTotals(st);
+  lines.push('');
+  lines.push(
+    `團隊合計｜得分 ${tt.points}｜` +
+    `2分 ${tt.fg2m}/${tt.fg2a}（${fmtPct(tt.fg2m, tt.fg2a)}） ` +
+    `3分 ${tt.fg3m}/${tt.fg3a}（${fmtPct(tt.fg3m, tt.fg3a)}） ` +
+    `罰球 ${tt.ftm}/${tt.fta}（${fmtPct(tt.ftm, tt.fta)}）｜` +
+    `進攻籃板 ${tt.orb} 防守籃板 ${tt.drb} 總籃板 ${tt.rebounds}｜` +
+    `助攻 ${tt.ast} 抄截 ${tt.stl} 阻攻 ${tt.blk} 失誤 ${tt.tov} 犯規 ${tt.teamFouls}`
+  );
+
+  lines.push('', '團隊每節');
+  st.periods.forEach((lb, i) => {
+    const a = periodTeamAgg(st, i);
+    lines.push(
+      `${lb}｜比分 ${periodHomeScore(st, i)}:${st.opp[i] || 0}｜得分 ${a.points}｜` +
+      `2分 ${a.fg2m}/${a.fg2a}（${fmtPct(a.fg2m, a.fg2a)}） ` +
+      `3分 ${a.fg3m}/${a.fg3a}（${fmtPct(a.fg3m, a.fg3a)}） ` +
+      `罰球 ${a.ftm}/${a.fta}（${fmtPct(a.ftm, a.fta)}）｜` +
+      `進攻籃板 ${a.orb} 防守籃板 ${a.drb} 總籃板 ${a.rebounds}｜` +
+      `助攻 ${a.ast} 抄截 ${a.stl} 阻攻 ${a.blk} 失誤 ${a.tov} 團隊犯規 ${a.teamFouls}`
+    );
+  });
+
+  return lines.join('\n');
+}
+
+function buildGameExportObject(gameEntry) {
+  const st = gameEntry.state;
+  const hScore = totalHomeScore(st);
+  const aScore = totalAwayScore(st);
+  const records = buildRecordsArray(st);
+  const tt = allTeamTotals(st);
+  const { teamFouls, ...teamTotalsClean } = tt;
+
+  return {
+    app: APP_ID,
+    kind: 'game-export',
+    version: 2,
+    gameId: gameEntry.id,
+    exportedAt: new Date().toISOString(),
+    gameUpdatedAt: gameEntry.updatedAt,
+    match: {
+      name: st.match.name,
+      date: st.match.date,
+      time: st.match.time,
+      home: st.match.home,
+      away: st.match.away,
+      periodMinutes: st.match.periodMinutes,
+      finished: st.finished,
+      currentPeriod: st.periods[st.current] || 'Q1'
+    },
+    score: {
+      home: hScore,
+      away: aScore,
+      periods: st.periods.map((label, i) => ({
+        label,
+        home: periodHomeScore(st, i),
+        away: st.opp[i] || 0
+      }))
+    },
+    players: st.players.map(p => ({
+      id: p.id,
+      num: p.num,
+      name: p.name,
+      onCourt: p.onCourt,
+      playSeconds: p.playSeconds,
+      playTime: fmtClock(p.playSeconds),
+      plusMinus: playerPlusMinus(st, p.id),
+      totals: playerTotals(p),
+      byPeriod: st.periods.map((period, i) => ({
+        period,
+        stats: { ...p.stats[i] }
+      }))
+    })),
+    teamStats: st.teamStats.map(ts => ({ ...ts })),
+    teamTotals: teamTotalsClean,
+    oppByPeriod: [...st.opp],
+    records,
+    recordCount: records.length,
+    summary: buildSummaryText(st),
+    state: JSON.parse(JSON.stringify(st))
+  };
+}
+
+function buildSendText(gameEntry) {
+  const exp = buildGameExportObject(gameEntry);
+  const st = gameEntry.state;
+  const title = st.match.name || '未命名比賽';
+  const statusStr = st.finished ? '已結束' : '尚未結束';
+  const header = [
+    '【籃球比賽數據・傳給主人】',
+    `編號：${gameEntry.id}（同一場重傳編號相同，不會重複匯入）`,
+    `場次：${title}｜${st.match.date} ${st.match.time}`,
+    `比分：${st.match.home || '我方'} ${exp.score.home}: ${exp.score.away} ${st.match.away || '對手'}（${statusStr}）`,
+    `球員 ${st.players.length} 位・攻守紀錄 ${exp.recordCount} 筆`,
+    '',
+    exp.summary,
+    '',
+    '----- 完整數據開始（匯入用，請整段保留）-----',
+    JSON.stringify(exp, null, 2),
+    '----- 完整數據結束 -----',
+    ''
+  ];
+  return header.join('\n');
+}
+
+function buildAllBackupObject() {
+  return {
+    app: APP_ID,
+    kind: 'all-games-backup',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    currentGameId,
+    gameCount: games.length,
+    games: games.map(g => ({
+      id: g.id,
+      updatedAt: g.updatedAt,
+      exportData: buildGameExportObject(g),
+      state: JSON.parse(JSON.stringify(g.state))
+    }))
+  };
+}
+
+function gameFilenameBase(st) {
+  const title = st.match.name || `${st.match.home || '我方'}vs${st.match.away || '對手'}`;
+  return sanitizeFilename(`${st.match.date || todayStr()}_${title}`);
+}
+
+function triggerDownload(content, filename, mimeType) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 30000);
+}
+
+function downloadGameJson(gameId = currentGameId) {
+  const entry = games.find(g => g.id === gameId) || getCurrentGameEntry();
+  const exp = buildGameExportObject(entry);
+  const filename = `${gameFilenameBase(entry.state)}.json`;
+  triggerDownload(JSON.stringify(exp, null, 2), filename, 'application/json;charset=utf-8');
+  showToast(`已下載 JSON：${filename}`, 3200);
+}
+
+function downloadAllBackupJson() {
+  const obj = buildAllBackupObject();
+  const filename = `籃球比賽全部備份_${todayStr()}.json`;
+  triggerDownload(JSON.stringify(obj, null, 2), filename, 'application/json;charset=utf-8');
+  showToast(`已下載全部備份（共 ${games.length} 場）：${filename}`, 3200);
+}
+
+async function copyTextSafe(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* ================= Import Logic ================= */
+
+function importPayloadText(rawText) {
+  let text = String(rawText || '').trim();
+  if (!text) throw new Error('檔案內容是空的');
+
+  // Support 傳給主人 .txt wrapper
+  const startMarker = '----- 完整數據開始';
+  const sIdx = text.indexOf(startMarker);
+  if (sIdx !== -1) {
+    const braceStart = text.indexOf('{', sIdx);
+    const endMarker = text.indexOf('----- 完整數據結束', braceStart);
+    if (braceStart !== -1) {
+      text = endMarker !== -1 ? text.slice(braceStart, endMarker).trim() : text.slice(braceStart).trim();
+    }
+  }
+
+  const data = JSON.parse(text);
+  let importedCount = 0;
+  let updatedCount = 0;
+  let targetSwitchId = null;
+
+  function upsertGame(id, updatedAt, rawState) {
+    const gid = String(id || genGameId());
+    const norm = normalizeState(rawState);
+    const ts = Number(updatedAt) || Date.now();
+    const idx = games.findIndex(g => g.id === gid);
+    if (idx >= 0) {
+      games[idx] = { id: gid, updatedAt: Math.max(games[idx].updatedAt, ts), state: norm };
+      updatedCount++;
+    } else {
+      games.unshift({ id: gid, updatedAt: ts, state: norm });
+      importedCount++;
+    }
+    return gid;
+  }
+
+  if (data.kind === 'all-games-backup' && Array.isArray(data.games)) {
+    for (const g of data.games) {
+      const stRaw = g.state || g.exportData?.state;
+      if (!stRaw) continue;
+      const gid = upsertGame(g.id || g.exportData?.gameId, g.updatedAt || g.exportData?.gameUpdatedAt, stRaw);
+      if (!targetSwitchId) targetSwitchId = gid;
+    }
+    if (data.currentGameId && games.some(g => g.id === data.currentGameId)) {
+      targetSwitchId = data.currentGameId;
+    }
+  } else if (data.kind === 'game-export' && data.state) {
+    targetSwitchId = upsertGame(data.gameId, data.gameUpdatedAt, data.state);
+  } else if (data.match && Array.isArray(data.players) && Array.isArray(data.periods)) {
+    targetSwitchId = upsertGame(data.gameId || genGameId(), Date.now(), data);
+  } else {
+    throw new Error('找不到有效的比賽數據格式（請選擇本系統匯出的 .json 或 .txt 檔）');
+  }
+
+  if (!importedCount && !updatedCount) {
+    throw new Error('沒有可匯入的比賽資料');
+  }
+
+  if (targetSwitchId) {
+    pauseClock();
+    currentGameId = targetSwitchId;
+    state = games.find(g => g.id === currentGameId).state;
+    adjustPeriod = state.current;
+    adjustPlayerId = state.selectedId;
+  }
+  persistStore();
+  renderAll();
+  showToast(`匯入成功！新增 ${importedCount} 場、更新 ${updatedCount} 場`, 3600);
+}
+
+/* ================= Core Mutations & Undo ================= */
+
+function nextPlayerId() {
+  return state.players.reduce((m, p) => Math.max(m, p.id || 0), 0) + 1;
+}
+
+function nextScoreEventId() {
+  return state.scoreEvents.reduce((m, e) => Math.max(m, e.id || 0), 0) + 1;
+}
+
+function getOnCourtIds() {
+  return state.players.filter(p => p.onCourt).map(p => p.id);
+}
+
+function recordScoreChange(period, points, scorerId, isCorrection) {
+  if (!points) return null;
+  if (!isCorrection) {
+    const id = nextScoreEventId();
+    state.scoreEvents.push({
+      id,
+      period,
+      points,
+      lineupIds: getOnCourtIds(),
+      scorerId: scorerId ?? null
+    });
+    return [{ addedId: id }];
+  }
+  // Correction: try removing latest matching event
+  for (let i = state.scoreEvents.length - 1; i >= 0; i--) {
+    const ev = state.scoreEvents[i];
+    if (ev.period === period && ev.points === -points && (ev.scorerId ?? null) === (scorerId ?? null)) {
+      const [removed] = state.scoreEvents.splice(i, 1);
+      return [{ removed }];
+    }
+  }
+  // Fallback: record offsetting event
+  const id = nextScoreEventId();
+  state.scoreEvents.push({
+    id,
+    period,
+    points,
+    lineupIds: getOnCourtIds(),
+    scorerId: scorerId ?? null
+  });
+  return [{ addedId: id }];
+}
+
+function applyPlayerDelta(playerId, period, deltas, isCorrect = false, quiet = false) {
+  const p = state.players.find(x => x.id === playerId);
+  if (!p) return false;
+  const st = p.stats[period];
+  if (!st) return false;
+
+  const isAdding = Object.values(deltas).some(v => v > 0);
+  const foulBefore = getFoulStatus(p, state.match.periodMinutes);
+  if (isAdding && foulBefore.locked) {
+    const reason = foulBefore.ejected ? `已被取消比賽資格（${foulBefore.ejectReason}）` : `已犯滿離場（${foulBefore.pf}/${foulBefore.limit}）`;
+    showToast(`#${p.num} ${p.name} ${reason}，無法增加數據；可切修正扣回犯規恢復資格`, 3500);
+    return false;
+  }
+
+  // Validate non-negative and shot attempts >= makes
+  const next = { ...st };
+  for (const [k, d] of Object.entries(deltas)) {
+    next[k] = (next[k] || 0) + d;
+    if (next[k] < 0) {
+      if (!quiet) showToast(`${state.periods[period]} 的「${STAT_LABELS[k] || k}」已是 0，無法再扣回`);
+      return false;
+    }
+  }
+  if (next.fg2a < next.fg2m || next.fg3a < next.fg3m || next.fta < next.ftm) {
+    if (!quiet) showToast(`${state.periods[period]} 該投籃「未中出手」已是 0，請改扣回「命中」`);
+    return false;
+  }
+
+  for (const k of Object.keys(deltas)) st[k] = next[k];
+
+  const deltaPts = (deltas.fg2m || 0) * 2 + (deltas.fg3m || 0) * 3 + (deltas.ftm || 0);
+  const pm = recordScoreChange(period, deltaPts, playerId, isCorrect || deltaPts < 0);
+
+  state.history.push({
+    type: 'player',
+    playerId,
+    period,
+    deltas: { ...deltas },
+    correct: Boolean(isCorrect),
+    pm
+  });
+
+  if (period > state.maxReached) state.maxReached = period;
+
+  const foulAfter = getFoulStatus(p, state.match.periodMinutes);
+  if (!foulBefore.ejected && foulAfter.ejected) {
+    showToast(`⚠️ #${p.num} ${p.name} 取消比賽資格（${foulAfter.ejectReason}）！`, 4200);
+  } else if (!foulBefore.fouledOut && foulAfter.fouledOut) {
+    showToast(`⚠️ #${p.num} ${p.name} 犯滿離場（${foulAfter.pf}/${foulAfter.limit}）！`, 3800);
+  } else if (!quiet && (deltas.pf || 0) > 0) {
+    const tf = periodTeamFouls(state, period);
+    const rules = getRules(state.match.periodMinutes);
+    if (tf >= rules.tfFull) showToast(`⚠️ ${state.periods[period]} 團隊犯規已達 ${tf} 次（滿犯規）！`, 3000);
+    else if (tf === rules.tfWarn) showToast(`提醒：${state.periods[period]} 團隊犯規已達 ${tf} 次`, 2400);
+  }
+
+  persistStore();
+  renderAll();
+  return true;
+}
+
+function applyTeamDelta(period, key, delta, isCorrect = false) {
+  const ts = state.teamStats[period];
+  if (!ts) return false;
+  if ((ts[key] || 0) + delta < 0) {
+    const label = TEAM_STAT_META.find(m => m.key === key)?.label || key;
+    showToast(`${state.periods[period]} 的「${label}」已是 0，無法扣回`);
+    return false;
+  }
+  ts[key] = (ts[key] || 0) + delta;
+  state.history.push({
+    type: 'team',
+    period,
+    key,
+    delta,
+    correct: Boolean(isCorrect)
+  });
+  if (period > state.maxReached) state.maxReached = period;
+  persistStore();
+  renderAll();
+  return true;
+}
+
+function applyOppDelta(period, delta, isCorrect = false) {
+  const cur = state.opp[period] || 0;
+  if (cur + delta < 0) {
+    showToast(`${state.periods[period]} 對手得分已是 0`);
+    return false;
+  }
+  state.opp[period] = cur + delta;
+  const pm = recordScoreChange(period, -delta, null, isCorrect || delta < 0);
+  state.history.push({
+    type: 'opp',
+    period,
+    points: delta,
+    correct: Boolean(isCorrect || delta < 0),
+    pm
+  });
+  if (period > state.maxReached) state.maxReached = period;
+  persistStore();
+  renderAll();
+  return true;
+}
+
+function undoLast() {
+  if (!state.history.length) {
+    showToast('目前沒有可復原的紀錄');
+    return;
+  }
+  const h = state.history.pop();
+  const pLabel = state.periods[h.period] || `Q${(h.period || 0) + 1}`;
+  let desc = '';
+
+  if (h.type === 'player') {
+    const p = state.players.find(x => x.id === h.playerId);
+    if (p && p.stats[h.period]) {
+      for (const [k, d] of Object.entries(h.deltas || {})) {
+        p.stats[h.period][k] = Math.max(0, (p.stats[h.period][k] || 0) - d);
+      }
+      desc = `${pLabel} #${p.num} ${p.name}`;
+    } else {
+      desc = `${pLabel} 球員紀錄`;
+    }
+  } else if (h.type === 'team') {
+    if (state.teamStats[h.period]) {
+      state.teamStats[h.period][h.key] = Math.max(0, (state.teamStats[h.period][h.key] || 0) - (h.delta || 0));
+    }
+    const label = TEAM_STAT_META.find(m => m.key === h.key)?.label || h.key;
+    desc = `${pLabel} ${label}`;
+  } else if (h.type === 'opp') {
+    state.opp[h.period] = Math.max(0, (state.opp[h.period] || 0) - (h.points || 0));
+    desc = `${pLabel} 對手得分`;
+  }
+
+  if (Array.isArray(h.pm)) {
+    for (const item of h.pm) {
+      if (item.addedId != null) {
+        const idx = state.scoreEvents.findIndex(e => e.id === item.addedId);
+        if (idx >= 0) state.scoreEvents.splice(idx, 1);
+      } else if (item.removed) {
+        state.scoreEvents.push(item.removed);
+        state.scoreEvents.sort((a, b) => (a.id || 0) - (b.id || 0));
+      }
+    }
+  }
+
+  persistStore();
+  renderAll();
+  showToast(`已復原：${desc}`);
+}
+
+/* ================= Clock Logic ================= */
+
+function updateClockDomOnly() {
+  const rem = state.clock.remaining[state.current] ?? periodDefaultSec(state.current, state.match.periodMinutes);
+  const str = fmtClock(rem);
+  $$('[data-clock-time]').forEach(el => { el.textContent = str; });
+  for (const p of state.players) {
+    const pt = fmtClock(p.playSeconds);
+    $$(`[data-play-time="${p.id}"]`).forEach(el => { el.textContent = pt; });
+  }
+}
+
+function startClock() {
+  if (state.finished) {
+    showToast('比賽已結束，請先按「繼續記錄」再計時');
+    return;
+  }
+  const rem = state.clock.remaining[state.current] ?? 0;
+  if (rem <= 0) {
+    showToast('本節剩餘時間為 00:00，請先按「重設本節」或進入下一節');
+    return;
+  }
+  if (clockRunning) return;
+  clockRunning = true;
+  clockTickCount = 0;
+  renderClockPanel();
+  clockInterval = setInterval(() => {
+    const curRem = state.clock.remaining[state.current] ?? 0;
+    if (curRem <= 0) {
+      pauseClock();
+      showToast(`${state.periods[state.current]} 時間到！`, 3000);
+      return;
+    }
+    state.clock.remaining[state.current] = curRem - 1;
+    for (const p of state.players) {
+      if (p.onCourt) p.playSeconds = (p.playSeconds || 0) + 1;
+    }
+    clockTickCount++;
+    updateClockDomOnly();
+    if (state.clock.remaining[state.current] <= 0) {
+      pauseClock();
+      showToast(`${state.periods[state.current]} 時間到！`, 3000);
+      return;
+    }
+    if (clockTickCount % 5 === 0) persistStore(false);
+  }, 1000);
+}
+
+function pauseClock() {
+  if (clockInterval) {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
+  if (clockRunning) {
+    clockRunning = false;
+    persistStore();
+    renderClockPanel();
+  }
+}
+
+function toggleClock() {
+  if (clockRunning) pauseClock();
+  else startClock();
+}
+
+function adjustClock(delta) {
+  const cur = state.clock.remaining[state.current] ?? 0;
+  const maxSec = Math.max(periodDefaultSec(state.current, state.match.periodMinutes), 3600);
+  state.clock.remaining[state.current] = Math.min(maxSec, Math.max(0, cur + delta));
+  persistStore();
+  updateClockDomOnly();
+  renderActionBar();
+}
+
+function resetCurrentClock() {
+  pauseClock();
+  state.clock.remaining[state.current] = periodDefaultSec(state.current, state.match.periodMinutes);
+  persistStore();
+  renderClockPanel();
+  renderActionBar();
+  showToast(`已重設 ${state.periods[state.current]} 計時為 ${fmtClock(state.clock.remaining[state.current])}`);
+}
+
+/* ================= Period & Match Flow ================= */
+
+function switchPeriod(pIdx) {
+  if (pIdx < 0 || pIdx >= state.periods.length) return;
+  if (pIdx === state.current) return;
+  pauseClock();
+  state.current = pIdx;
+  state.clock.period = pIdx;
+  if (pIdx > state.maxReached) state.maxReached = pIdx;
+  adjustPeriod = pIdx;
+  persistStore();
+  renderAll();
+}
+
+function addOvertimePeriod() {
+  const otNum = state.periods.length - 3; // 1 -> OT, 2 -> OT2
+  const label = otNum === 1 ? 'OT' : `OT${otNum}`;
+  state.periods.push(label);
+  state.opp.push(0);
+  state.teamStats.push(blankTeamPeriod());
+  state.clock.remaining.push(300);
+  for (const p of state.players) p.stats.push(blankStats());
+  const nextIdx = state.periods.length - 1;
+  state.current = nextIdx;
+  state.clock.period = nextIdx;
+  state.maxReached = nextIdx;
+  adjustPeriod = nextIdx;
+  persistStore();
+  renderAll();
+  showToast(`已進入延長賽 ${label}（計時預設 5 分鐘）`);
+}
+
+function handleEndPeriodBtn() {
+  pauseClock();
+  if (state.finished) {
+    setActiveTab('summary');
+    return;
+  }
+  if (state.current < state.periods.length - 1) {
+    const next = state.current + 1;
+    state.current = next;
+    state.clock.period = next;
+    if (next > state.maxReached) state.maxReached = next;
+    adjustPeriod = next;
+    persistStore();
+    renderAll();
+    showToast(`已進入 ${state.periods[next]}`);
+    return;
+  }
+  // At last period (Q4 or latest OT)
+  const h = totalHomeScore(state);
+  const a = totalAwayScore(state);
+  if (h === a) {
+    addOvertimePeriod();
+  } else {
+    finishMatch();
+  }
+}
+
+function finishMatch() {
+  pauseClock();
+  state.finished = true;
+  correctMode = false;
+  persistStore();
+  setActiveTab('summary');
+  showToast('比賽已結束，已切換至比賽總表');
+}
+
+function resumeMatch() {
+  state.finished = false;
+  persistStore();
+  renderAll();
+  showToast('已恢復記錄比賽');
+}
+
+/* ================= Roster Actions ================= */
+
+function addPlayer() {
+  const numInput = $('#add-num');
+  const nameInput = $('#add-name');
+  const num = numInput.value.trim();
+  const name = nameInput.value.trim();
+  if (!name && !num) {
+    showToast('請輸入球員背號或姓名');
+    numInput.focus();
+    return;
+  }
+  const finalName = name || `${num}號球員`;
+  const onCourtCount = state.players.filter(p => p.onCourt).length;
+  const p = {
+    id: nextPlayerId(),
+    name: finalName,
+    num,
+    stats: state.periods.map(() => blankStats()),
+    onCourt: onCourtCount < 5,
+    playSeconds: 0
+  };
+  state.players.push(p);
+  state.selectedId = p.id;
+  adjustPlayerId = p.id;
+  numInput.value = '';
+  nameInput.value = '';
+  numInput.focus();
+  persistStore();
+  renderAll();
+  showToast(`已新增 ${num ? '#' + num + ' ' : ''}${finalName}（${p.onCourt ? '場上' : '替補'}）`);
+}
+
+function togglePlayerCourt(playerId) {
+  const p = state.players.find(x => x.id === playerId);
+  if (!p) return;
+  if (p.onCourt) {
+    p.onCourt = false;
+  } else {
+    const foul = getFoulStatus(p, state.match.periodMinutes);
+    if (foul.locked) {
+      showToast(`#${p.num} ${p.name} 已犯滿或取消比賽資格，無法換上場`);
+      return;
+    }
+    const onCourtCount = state.players.filter(x => x.onCourt).length;
+    if (onCourtCount >= 5) {
+      showToast('場上已有 5 人，請先將一位場上球員「換下場」', 3000);
+      return;
+    }
+    p.onCourt = true;
+  }
+  persistStore();
+  renderAll();
+}
+
+function movePlayer(playerId, dir) {
+  const p = state.players.find(x => x.id === playerId);
+  if (!p) return;
+  const groupIndices = [];
+  state.players.forEach((x, idx) => {
+    if (x.onCourt === p.onCourt) groupIndices.push(idx);
+  });
+  const pos = groupIndices.findIndex(idx => state.players[idx].id === playerId);
+  const targetPos = pos + dir;
+  if (pos < 0 || targetPos < 0 || targetPos >= groupIndices.length) return;
+  const a = groupIndices[pos];
+  const b = groupIndices[targetPos];
+  [state.players[a], state.players[b]] = [state.players[b], state.players[a]];
+  persistStore();
+  renderAll();
+}
+
+function deletePlayer(playerId) {
+  const p = state.players.find(x => x.id === playerId);
+  if (!p) return;
+  if (!confirm(`確定要刪除「${p.num ? '#' + p.num + ' ' : ''}${p.name}」嗎？該球員的本場數據會一併移除。`)) return;
+  state.players = state.players.filter(x => x.id !== playerId);
+  if (state.selectedId === playerId) {
+    state.selectedId = state.players.length ? state.players[0].id : null;
+  }
+  if (adjustPlayerId === playerId) {
+    adjustPlayerId = state.selectedId;
+  }
+  persistStore();
+  renderAll();
+  showToast(`已刪除 ${p.name}`);
+}
+
+/* ================= Voice & Dictation ================= */
+
+function cnNumToArabic(str) {
+  const digits = { '零':0,'〇':0,'一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 };
+  // Replace patterns like 二十三, 十三, 十, 七 before 號 or 分
+  return str.replace(/[零〇一二兩两三四五六七八九十]+(?=[號号])/g, m => {
+    if (m.length === 1 && m !== '十') return String(digits[m]);
+    let val = 0;
+    const tenIdx = m.indexOf('十');
+    if (tenIdx === -1) {
+      return m.split('').map(c => digits[c] ?? c).join('');
+    }
+    const left = m.slice(0, tenIdx);
+    const right = m.slice(tenIdx + 1);
+    val += left ? (digits[left] || 1) * 10 : 10;
+    if (right) val += (digits[right] || 0);
+    return String(val);
+  });
+}
+
+function normalizeVoiceText(raw) {
+  let s = String(raw || '').trim();
+  // Full-width digits to half-width
+  s = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  s = s.replace(/[，。、！？,.\-!?\s]+/g, ' ').trim();
+  s = cnNumToArabic(s);
+  return s;
+}
+
+function parseVoiceCommand(raw) {
+  const s = normalizeVoiceText(raw);
+  if (!s) return { ok: false, error: '' };
+  const compact = s.replace(/\s+/g, '');
+
+  if (/^(開始計時|繼續計時|計時開始|開始時間)$/.test(compact)) {
+    return { ok: true, label: '開始計時', exec: () => startClock() };
+  }
+  if (/^(暫停計時|停止計時|計時暫停|暫停時間)$/.test(compact)) {
+    return { ok: true, label: '暫停計時', exec: () => pauseClock() };
+  }
+  if (/^(復原|還原|取消上一步|上一步|撤銷)$/.test(compact)) {
+    return { ok: true, label: '復原上一步', exec: () => undoLast() };
+  }
+
+  const isCorrect = /(修正|扣回|扣除|取消|減一|減1|減)/.test(compact);
+  const sign = isCorrect ? -1 : 1;
+
+  // Opponent score
+  if (/對手/.test(compact)) {
+    let pts = 0;
+    if (/(3分|三分)/.test(compact)) pts = 3;
+    else if (/(2分|兩分|两分)/.test(compact)) pts = 2;
+    else if (/(1分|一分|罰球)/.test(compact)) pts = 1;
+    if (pts > 0) {
+      const d = sign * pts;
+      return {
+        ok: true,
+        label: `${state.periods[state.current]} 對手得分 ${d > 0 ? '+' + d : d} 分`,
+        exec: () => applyOppDelta(state.current, d, isCorrect)
+      };
+    }
+    return { ok: false, error: '請說清楚對手幾分，例如「對手2分」「對手三分」「對手1分」' };
+  }
+
+  // Team stats
+  if (/團隊/.test(compact)) {
+    if (/(進攻籃板|前場籃板)/.test(compact)) {
+      return { ok: true, label: `${state.periods[state.current]} 團隊進攻籃板 ${sign > 0 ? '+1' : '-1'}`, exec: () => applyTeamDelta(state.current, 'orb', sign, isCorrect) };
+    }
+    if (/(防守籃板|後場籃板|籃板)/.test(compact)) {
+      return { ok: true, label: `${state.periods[state.current]} 團隊防守籃板 ${sign > 0 ? '+1' : '-1'}`, exec: () => applyTeamDelta(state.current, 'drb', sign, isCorrect) };
+    }
+    if (/(失誤)/.test(compact)) {
+      return { ok: true, label: `${state.periods[state.current]} 團隊失誤 ${sign > 0 ? '+1' : '-1'}`, exec: () => applyTeamDelta(state.current, 'tov', sign, isCorrect) };
+    }
+    return { ok: false, error: '團隊數據支援「團隊進攻籃板」「團隊防守籃板」「團隊失誤」' };
+  }
+
+  // Find player by jersey number or name
+  let player = null;
+  const numMatch = compact.match(/(?:#|背號)?(\d{1,3})[號号]/);
+  if (numMatch) {
+    const numStr = numMatch[1];
+    player = state.players.find(p => String(p.num).trim() === numStr);
+    if (!player) {
+      return { ok: false, error: `名單裡找不到「${numStr}號」球員，請先新增球員並確認背號` };
+    }
+  } else {
+    // Try matching by player name (longest name first)
+    const byLen = [...state.players].sort((a, b) => b.name.length - a.name.length);
+    for (const p of byLen) {
+      if (p.name && compact.includes(p.name)) {
+        player = p;
+        break;
+      }
+    }
+    if (!player && state.selectedId != null) {
+      // Allow omitting player if starting directly with leading number? No, check leading digits
+      const leadNum = compact.match(/^(\d{1,3})(?=[^\d])/);
+      if (leadNum) {
+        player = state.players.find(p => String(p.num).trim() === leadNum[1]);
+      }
+    }
+  }
+
+  if (!player) {
+    return { ok: false, error: '找不到對應球員，請加上背號（如「7號2分命中」）或球員姓名' };
+  }
+
+  const pTag = player.num ? `#${player.num} ${player.name}` : player.name;
+  const isMiss = /(沒進|没进|未中|不進|不进|沒中|失手|打鐵|出手)/.test(compact) && !/(命中|進球|罰進)/.test(compact);
+
+  let deltas = null;
+  let statName = '';
+
+  if (/(奪權犯規|奪權|驅逐)/.test(compact)) {
+    deltas = { dqF: sign, pf: sign };
+    statName = '奪權犯規（含個人犯規）';
+  } else if (/(惡性犯規|違體犯規|惡性|違體)/.test(compact)) {
+    deltas = { malF: sign, pf: sign };
+    statName = '惡性犯規（含個人犯規）';
+  } else if (/(阻斷犯規|阻斷)/.test(compact)) {
+    deltas = { stopF: sign, pf: sign };
+    statName = '阻斷犯規（含個人犯規）';
+  } else if (/(技術犯規.*二|第二類.*技術|技術二|T2)/i.test(compact)) {
+    deltas = { tech2: sign, pf: sign };
+    statName = '技術犯規（第二類，含個人犯規）';
+  } else if (/(技術犯規|技術一|T1)/i.test(compact)) {
+    deltas = { tech1: sign, pf: sign };
+    statName = '技術犯規（第一類，含個人犯規）';
+  } else if (/(3分|三分)/.test(compact)) {
+    if (isMiss) {
+      deltas = { fg3a: sign };
+      statName = '3分出手（未中）';
+    } else {
+      deltas = { fg3a: sign, fg3m: sign };
+      statName = '3分命中';
+    }
+  } else if (/(2分|兩分|两分)/.test(compact)) {
+    if (isMiss) {
+      deltas = { fg2a: sign };
+      statName = '2分出手（未中）';
+    } else {
+      deltas = { fg2a: sign, fg2m: sign };
+      statName = '2分命中';
+    }
+  } else if (/(罰球|罰進|罰中|罰沒)/.test(compact)) {
+    if (isMiss) {
+      deltas = { fta: sign };
+      statName = '罰球出手（未中）';
+    } else {
+      deltas = { fta: sign, ftm: sign };
+      statName = '罰球命中';
+    }
+  } else if (/(進攻籃板|前場籃板)/.test(compact)) {
+    deltas = { orb: sign }; statName = '進攻籃板';
+  } else if (/(防守籃板|後場籃板|籃板)/.test(compact)) {
+    deltas = { drb: sign }; statName = '防守籃板';
+  } else if (/(助攻)/.test(compact)) {
+    deltas = { ast: sign }; statName = '助攻';
+  } else if (/(抄截|搶斷)/.test(compact)) {
+    deltas = { stl: sign }; statName = '抄截';
+  } else if (/(阻攻|火鍋|蓋鍋|封蓋)/.test(compact)) {
+    deltas = { blk: sign }; statName = '阻攻';
+  } else if (/(失誤)/.test(compact)) {
+    deltas = { tov: sign }; statName = '失誤';
+  } else if (/(犯規)/.test(compact)) {
+    deltas = { pf: sign }; statName = '個人犯規';
+  }
+
+  if (!deltas) {
+    return { ok: false, error: `辨識到 ${pTag}，但沒聽出數據項目（例：2分命中、三分沒進、防守籃板、助攻）` };
+  }
+
+  return {
+    ok: true,
+    label: `${state.periods[state.current]} ${pTag} ${statName} ${sign > 0 ? '+1' : '-1'}`,
+    exec: () => {
+      state.selectedId = player.id;
+      return applyPlayerDelta(player.id, state.current, deltas, isCorrect);
+    }
+  };
+}
+
+let recognition = null;
+let voiceListening = false;
+
+function setVoiceUiState(mode, statusMsg, statusType = '') {
+  const btn = $('#voice-btn');
+  const barBtn = $('#voice-btn-bar');
+  const lbl = $('#voice-btn-label');
+  const sub = $('#voice-btn-sub');
+  const st = $('#voice-status');
+
+  btn.classList.remove('listening', 'starting', 'dictation-ready');
+  barBtn.classList.remove('listening', 'starting');
+  if (mode === 'listening') {
+    btn.classList.add('listening');
+    barBtn.classList.add('listening');
+    btn.setAttribute('aria-pressed', 'true');
+    barBtn.setAttribute('aria-pressed', 'true');
+    lbl.textContent = '聆聽中…';
+    sub.textContent = '說完自動登記';
+  } else if (mode === 'starting') {
+    btn.classList.add('starting');
+    barBtn.classList.add('starting');
+    lbl.textContent = '啟動中…';
+    sub.textContent = '請稍候';
+  } else {
+    btn.setAttribute('aria-pressed', 'false');
+    barBtn.setAttribute('aria-pressed', 'false');
+    lbl.textContent = '語音登記';
+    sub.textContent = '點按後直接說';
+  }
+  if (statusMsg != null) {
+    st.textContent = statusMsg;
+    st.className = 'voice-status' + (statusType ? ' ' + statusType : '');
+  }
+}
+
+function submitVoiceInput(rawText) {
+  const parsed = parseVoiceCommand(rawText);
+  const st = $('#voice-status');
+  const inp = $('#voice-text');
+  const prev = $('#voice-preview');
+  const subBtn = $('#voice-submit-btn');
+
+  if (!parsed.ok) {
+    st.textContent = parsed.error || '請輸入或說出數據指令，例如「7號2分命中」';
+    st.className = 'voice-status error';
+    return false;
+  }
+  const ok = parsed.exec();
+  if (ok !== false) {
+    st.textContent = `已登記：${parsed.label}`;
+    st.className = 'voice-status success';
+    inp.value = '';
+    prev.textContent = '';
+    prev.className = 'voice-preview';
+    subBtn.classList.remove('ready');
+    showToast(`語音登記：${parsed.label}`);
+  }
+  return true;
+}
+
+function toggleWebSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setVoiceUiState('idle', '此瀏覽器不支援網頁語音辨識，已為你聚焦下方輸入框，請直接點鍵盤麥克風聽寫或打字登記！', 'error');
+    activateDictationBox();
+    return;
+  }
+  if (voiceListening && recognition) {
+    try { recognition.stop(); } catch (e) {}
+    voiceListening = false;
+    setVoiceUiState('idle', '已停止語音聆聽', 'heard');
+    return;
+  }
+  try {
+    recognition = new SR();
+    recognition.lang = 'zh-TW';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    setVoiceUiState('starting', '正在啟動麥克風，請允許麥克風權限…', 'heard');
+
+    recognition.onstart = () => {
+      voiceListening = true;
+      setVoiceUiState('listening', '正在聆聽…請直接說，例如「7號2分命中」', 'heard');
+    };
+    recognition.onresult = (ev) => {
+      let transcript = '';
+      let isFinal = false;
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        transcript += ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) isFinal = true;
+      }
+      $('#voice-text').value = transcript;
+      updateVoicePreview();
+      if (isFinal) {
+        submitVoiceInput(transcript);
+      } else {
+        setVoiceUiState('listening', `聽到：「${transcript}」…`, 'heard');
+      }
+    };
+    recognition.onerror = (ev) => {
+      voiceListening = false;
+      const errMap = {
+        'not-allowed': '麥克風權限被拒絕，請改用「鍵盤聽寫登記」或在瀏覽器設定允許麥克風',
+        'no-speech': '沒有聽到聲音，請再點一次「語音登記」重試',
+        'audio-capture': '找不到可用的麥克風裝置'
+      };
+      setVoiceUiState('idle', errMap[ev.error] || `語音辨識發生錯誤（${ev.error}），可改用「鍵盤聽寫登記」`, 'error');
+    };
+    recognition.onend = () => {
+      voiceListening = false;
+      const btn = $('#voice-btn');
+      if (btn.classList.contains('listening') || btn.classList.contains('starting')) {
+        setVoiceUiState('idle');
+      }
+    };
+    recognition.start();
+  } catch (e) {
+    voiceListening = false;
+    setVoiceUiState('idle', '無法啟動語音辨識，請改用「鍵盤聽寫登記」', 'error');
+    activateDictationBox();
+  }
+}
+
+function activateDictationBox() {
+  if (activeTab !== 'record') setActiveTab('record');
+  const inp = $('#voice-text');
+  inp.classList.add('dictation-armed');
+  inp.focus();
+  inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#voice-status').textContent = '已準備好鍵盤聽寫：點手機鍵盤上的麥克風說出數據（如「7號2分命中」），再按「登記」或送出鍵即可！';
+  $('#voice-status').className = 'voice-status';
+}
+
+function updateVoicePreview() {
+  const val = $('#voice-text').value;
+  const prev = $('#voice-preview');
+  const subBtn = $('#voice-submit-btn');
+  if (!val.trim()) {
+    prev.textContent = '';
+    prev.className = 'voice-preview';
+    subBtn.classList.remove('ready');
+    return;
+  }
+  const parsed = parseVoiceCommand(val);
+  if (parsed.ok) {
+    prev.textContent = `將登記：${parsed.label}`;
+    prev.className = 'voice-preview ok';
+    subBtn.classList.add('ready');
+  } else {
+    prev.textContent = parsed.error;
+    prev.className = 'voice-preview';
+    subBtn.classList.remove('ready');
+  }
+}
+
+/* ================= Rendering ================= */
+
+function setActiveTab(tab) {
+  activeTab = tab;
+  $$('.tabs button[data-tab]').forEach(b => {
+    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  });
+  $('#tab-record').hidden = tab !== 'record';
+  $('#tab-team').hidden = tab !== 'team';
+  $('#tab-summary').hidden = tab !== 'summary';
+  $('#tab-history').hidden = tab !== 'history';
+  renderAll();
+}
+
+function renderMatchInfo() {
+  const m = state.match;
+  const setVal = (id, v) => {
+    const el = $(id);
+    if (el && document.activeElement !== el) el.value = v;
+  };
+  setVal('#m-name', m.name || '');
+  setVal('#m-date', m.date || todayStr());
+  setVal('#m-time', m.time || nowTimeStr());
+  setVal('#m-home', m.home || '我方');
+  setVal('#m-away', m.away || '對手');
+  setVal('#m-period-minutes', String(m.periodMinutes || 10));
+  renderSaveStatus();
+}
+
+function renderScoreboard() {
+  const m = state.match;
+  const rules = getRules(m.periodMinutes);
+  const hScore = totalHomeScore(state);
+  const aScore = totalAwayScore(state);
+
+  $('#sb-home-name').textContent = m.home || '我方';
+  $('#sb-away-name').textContent = m.away || '對手';
+  $('#sb-home-score').textContent = hScore;
+  $('#sb-away-score').textContent = aScore;
+  $('#sb-home-tag').textContent = hScore > aScore ? `領先 ${hScore - aScore} 分` : '';
+  $('#sb-away-tag').textContent = aScore > hScore ? `領先 ${aScore - hScore} 分` : '';
+
+  const qHtml = state.periods.map((lb, i) => {
+    const hs = periodHomeScore(state, i);
+    const as = state.opp[i] || 0;
+    const tf = periodTeamFouls(state, i);
+    const tfCls = tf >= rules.tfFull ? 'full' : tf >= rules.tfWarn ? 'warn' : '';
+    const cellCls = i === state.current ? 'current' : (i > state.maxReached ? 'future' : '');
+    const minsLabel = i < 4 ? `${rules.mins}分` : '5分';
+    return `<button type="button" class="qcell ${cellCls}" data-period="${i}" aria-label="切換到 ${esc(lb)}，本節團隊犯規 ${tf} 次">` +
+      `<div class="qlabel">${esc(lb)}・${minsLabel}</div>` +
+      `<div class="qscore">${hs}: ${as}</div>` +
+      `<div class="qfoul ${tfCls}">團隊犯規 <b>${tf}</b></div>` +
+      `</button>`;
+  }).join('');
+  $('#sb-quarters').innerHTML = qHtml;
+
+  const curLabel = state.periods[state.current] || 'Q1';
+  const curOpp = state.opp[state.current] || 0;
+  $('#opp-ctrl-label').textContent = `${m.away || '對手'} ${curLabel} 得分`;
+  $('#opp-val').textContent = curOpp;
+  $('#opp-minus-btn').disabled = curOpp <= 0;
+
+  // Winner banner
+  const wb = $('#winner-banner');
+  if (state.finished) {
+    wb.hidden = false;
+    const msg = hScore > aScore
+      ? `比賽結束，${esc(m.home || '我方')} 獲勝　${hScore}: ${aScore}`
+      : hScore < aScore
+        ? `比賽結束，${esc(m.away || '對手')} 獲勝　${hScore}: ${aScore}`
+        : `比賽結束，雙方平手　${hScore}: ${aScore}`;
+    wb.innerHTML = `<div class="w-text">${msg}</div>` +
+      `<button type="button" class="winner-send-btn" data-act="download-json">下載 JSON</button>` +
+      `<button type="button" class="winner-send-btn" data-act="open-send">傳給主人</button>` +
+      `<button type="button" class="winner-image-btn" data-act="open-image">下載數據圖片</button>` +
+      `<button type="button" data-act="open-adjust">加減修正</button>` +
+      `<button type="button" data-act="resume-match">繼續記錄</button>`;
+  } else {
+    wb.hidden = true;
+    wb.innerHTML = '';
+  }
+}
+
+function renderClockPanel() {
+  const panel = $('#clock-panel');
+  const curLabel = state.periods[state.current] || 'Q1';
+  const rem = state.clock.remaining[state.current] ?? periodDefaultSec(state.current, state.match.periodMinutes);
+  panel.classList.toggle('running', clockRunning);
+  $('#clock-period').textContent = curLabel;
+  $('#clock-status').textContent = clockRunning ? '計時中' : '已暫停';
+  $$('[data-clock-time]').forEach(el => { el.textContent = fmtClock(rem); });
+  const tBtn = $('#clock-toggle-btn');
+  tBtn.textContent = clockRunning ? '暫停計時' : '開始計時';
+  tBtn.classList.toggle('running', clockRunning);
+  tBtn.disabled = state.finished;
+}
+
+function renderRoster() {
+  const ul = $('#roster');
+  const empty = $('#roster-empty');
+  const note = $('#roster-note');
+  if (!state.players.length) {
+    ul.innerHTML = '';
+    empty.hidden = false;
+    note.hidden = true;
+    return;
+  }
+  empty.hidden = true;
+  note.hidden = false;
+
+  const rules = getRules(state.match.periodMinutes);
+  const courtPlayers = state.players.filter(p => p.onCourt);
+  const benchPlayers = state.players.filter(p => !p.onCourt);
+
+  const renderCard = (p, idx, arr) => {
+    const t = playerTotals(p);
+    const pm = playerPlusMinus(state, p.id);
+    const fs = getFoulStatus(p, state.match.periodMinutes);
+    const isSel = p.id === state.selectedId;
+    const cardCls = [
+      'player-card',
+      p.onCourt ? 'on-court' : '',
+      isSel ? 'selected' : '',
+      fs.locked ? 'foul-full-btn' : (fs.warn ? 'foul-warn-btn' : '')
+    ].filter(Boolean).join(' ');
+
+    const tagHtml = p.onCourt
+      ? '<span class="court-tag">場上</span>'
+      : '<span class="bench-tag">替補</span>';
+    const foulBadge = fs.ejected
+      ? '<span class="foul-tag ejected-tag">取消資格</span>'
+      : fs.fouledOut
+        ? '<span class="foul-tag full">犯滿</span>'
+        : fs.warn
+          ? '<span class="foul-tag warn">快犯滿</span>'
+          : '';
+    const foulTxtCls = fs.locked ? 'foul-out' : (fs.warn ? 'foul-warn' : '');
+    const subBtnCls = p.onCourt ? 'sub-out' : 'sub-in';
+    const subBtnTxt = p.onCourt ? '換下場' : '換上場';
+
+    return `<li><div class="${cardCls}" data-select-card="${p.id}">` +
+      `<div class="player-top">` +
+      `<button type="button" class="player-btn" aria-label="選取 ${esc(p.name)} 記錄數據">` +
+      `<span class="jersey">${esc(p.num || '—')}</span>` +
+      `<span class="p-name">${esc(p.name)}${tagHtml}${foulBadge}</span>` +
+      `<span class="p-pts"><span class="n">${t.points}</span><span class="u">得分</span></span>` +
+      `</button>` +
+      `<button type="button" class="sub-toggle-btn ${subBtnCls}" data-toggle-court="${p.id}" aria-label="${esc(p.name)}${subBtnTxt}">${subBtnTxt}</button>` +
+      `</div>` +
+      `<div class="player-bottom">` +
+      `<div class="p-sub">上場 <span data-play-time="${p.id}">${fmtClock(p.playSeconds)}</span>・籃板 ${t.rebounds}・助攻 ${t.ast}・` +
+      `<span class="${pmClass(pm)}">正負值 ${fmtPM(pm)}</span>・` +
+      `<span class="${foulTxtCls}">犯規 ${t.pf}/${rules.foulLimit}</span></div>` +
+      `<div class="roster-controls">` +
+      `<button type="button" class="roster-ctrl-btn" data-move-up="${p.id}" ${idx === 0 ? 'disabled' : ''} aria-label="${esc(p.name)}上移一位">上移</button>` +
+      `<button type="button" class="roster-ctrl-btn" data-move-down="${p.id}" ${idx === arr.length - 1 ? 'disabled' : ''} aria-label="${esc(p.name)}下移一位">下移</button>` +
+      `<button type="button" class="del-btn" data-delete="${p.id}" aria-label="刪除 ${esc(p.name)}">刪除</button>` +
+      `</div></div></div></li>`;
+  };
+
+  let html = '';
+  const remainSlots = Math.max(0, 5 - courtPlayers.length);
+  html += `<li class="roster-head court-head"><span>場上五人</span>` +
+    `<span class="head-hint">${remainSlots > 0 ? `還可上場 ${remainSlots} 人` : '已滿 5 人'}</span>` +
+    `<span class="head-count">${courtPlayers.length} / 5 人</span></li>`;
+  html += courtPlayers.map(renderCard).join('');
+
+  if (benchPlayers.length) {
+    html += `<li class="roster-head bench-head"><span>替補球員</span>` +
+      `<span class="head-count">${benchPlayers.length} 人</span></li>`;
+    html += benchPlayers.map(renderCard).join('');
+  }
+  ul.innerHTML = html;
+}
+
+function renderAdjustPanelHtml() {
+  if (!adjustMode) return '';
+  if (adjustPeriod >= state.periods.length) adjustPeriod = state.current;
+  if (!adjustPlayerId || !state.players.some(p => p.id === adjustPlayerId)) {
+    adjustPlayerId = state.selectedId || state.players[0]?.id || null;
+  }
+  const pLabel = state.periods[adjustPeriod] || 'Q1';
+  const periodChips = state.periods.map((lb, i) =>
+    `<button type="button" class="adjust-chip ${i === adjustPeriod ? 'on' : ''}" data-adj-period="${i}">${esc(lb)}</button>`
+  ).join('');
+
+  const playerChips = state.players.map(p =>
+    `<button type="button" class="adjust-chip ${p.id === adjustPlayerId ? 'on' : ''}" data-adj-player="${p.id}">` +
+    `${p.num ? '#' + esc(p.num) + ' ' : ''}${esc(p.name)}</button>`
+  ).join('');
+
+  const selP = state.players.find(p => p.id === adjustPlayerId);
+  let playerRows = '';
+  if (selP) {
+    const pst = selP.stats[adjustPeriod] || blankStats();
+    const fs = getFoulStatus(selP, state.match.periodMinutes);
+    const lockNote = fs.locked
+      ? `<div class="adjust-locked">⚠️ #${esc(selP.num)} ${esc(selP.name)} ${fs.ejected ? `已取消比賽資格（${esc(fs.ejectReason)}）` : `已犯滿（${fs.pf}/${fs.limit}）`}，不可再增加數據；按犯規項目「−」可扣回並恢復資格。</div>`
+      : '';
+
+    const shotAdjRows = [
+      { label: '2分命中', sub: '同時加減出手與命中', val: pst.fg2m, act: 'fg2m', min: 0 },
+      { label: '2分未中', sub: '只調出手次數', val: pst.fg2a - pst.fg2m, act: 'fg2miss', min: 0 },
+      { label: '3分命中', sub: '同時加減出手與命中', val: pst.fg3m, act: 'fg3m', min: 0 },
+      { label: '3分未中', sub: '只調出手次數', val: pst.fg3a - pst.fg3m, act: 'fg3miss', min: 0 },
+      { label: '罰球命中', sub: '同時加減出手與命中', val: pst.ftm, act: 'ftm', min: 0 },
+      { label: '罰球未中', sub: '只調出手次數', val: pst.fta - pst.ftm, act: 'ftmiss', min: 0 }
+    ];
+    const otherAdjRows = OTHER_STATS.map(o => ({
+      label: o.label,
+      sub: o.key === 'pf' ? '同步計入團隊犯規' : `${pLabel} 單節次數`,
+      val: pst[o.key] || 0,
+      act: o.key,
+      min: 0
+    }));
+    const sfAdjRows = SPECIAL_FOULS.map(sf => ({
+      label: sf.label,
+      sub: '同步加減個人犯規',
+      val: pst[sf.key] || 0,
+      act: sf.key,
+      min: 0
+    }));
+
+    const mkRow = (item) =>
+      `<div class="adjust-row">` +
+      `<div class="adj-label">${esc(item.label)}<small>${esc(item.sub)}</small></div>` +
+      `<button type="button" class="adj-btn minus" data-adj-stat="${item.act}" data-adj-delta="-1" ${item.val <= item.min ? 'disabled' : ''} aria-label="${esc(item.label)}減1">−</button>` +
+      `<span class="adj-val">${item.val}</span>` +
+      `<button type="button" class="adj-btn plus" data-adj-stat="${item.act}" data-adj-delta="1" ${fs.locked ? 'disabled' : ''} aria-label="${esc(item.label)}加1">＋</button>` +
+      `</div>`;
+
+    playerRows = lockNote +
+      `<div class="adjust-group-title">${esc(pLabel)}・${selP.num ? '#' + esc(selP.num) + ' ' : ''}${esc(selP.name)} 投籃與攻守數據</div>` +
+      `<div class="adjust-grid">${shotAdjRows.map(mkRow).join('')}${otherAdjRows.map(mkRow).join('')}</div>` +
+      `<div class="adjust-group-title">${esc(pLabel)}・特殊犯規（同步加減個人與團隊犯規）</div>` +
+      `<div class="adjust-grid">${sfAdjRows.map(mkRow).join('')}</div>` +
+      `<div class="adjust-group-title">全場上場時間調整（目前 ${fmtClock(selP.playSeconds)}）</div>` +
+      `<div class="adjust-chips">` +
+      `<button type="button" class="adjust-chip" data-adj-time="-60">−1:00</button>` +
+      `<button type="button" class="adjust-chip" data-adj-time="-10">−0:10</button>` +
+      `<button type="button" class="adjust-chip" data-adj-time="10">+0:10</button>` +
+      `<button type="button" class="adjust-chip" data-adj-time="60">+1:00</button>` +
+      `</div>`;
+  }
+
+  const ts = state.teamStats[adjustPeriod] || blankTeamPeriod();
+  const oppVal = state.opp[adjustPeriod] || 0;
+  const teamSection = `<div class="adjust-group-title">${esc(pLabel)}・團隊數據與對手得分</div>` +
+    `<div class="adjust-grid">` +
+    `<div class="adjust-row"><div class="adj-label">${esc(state.match.away || '對手')} ${esc(pLabel)} 得分<small>單節對手得分</small></div>` +
+    `<button type="button" class="adj-btn minus" data-adj-opp="-1" ${oppVal <= 0 ? 'disabled' : ''}>−</button>` +
+    `<span class="adj-val">${oppVal}</span>` +
+    `<button type="button" class="adj-btn plus" data-adj-opp="1">＋</button></div>` +
+    TEAM_STAT_META.map(tm =>
+      `<div class="adjust-row"><div class="adj-label">${esc(tm.label)}<small>不歸球員</small></div>` +
+      `<button type="button" class="adj-btn minus" data-adj-team="${tm.key}" data-adj-delta="-1" ${(ts[tm.key] || 0) <= 0 ? 'disabled' : ''}>−</button>` +
+      `<span class="adj-val">${ts[tm.key] || 0}</span>` +
+      `<button type="button" class="adj-btn plus" data-adj-team="${tm.key}" data-adj-delta="1">＋</button></div>`
+    ).join('') +
+    `</div>`;
+
+  return `<div class="adjust-panel" id="adjust-panel">` +
+    `<h3>加減修正（逐項 −／＋）</h3>` +
+    `<p class="adjust-note">選擇<b>節次</b>與<b>球員</b>即可逐項增減，比賽結束後也能修改，所有總表與 JSON 會即時同步。</p>` +
+    `<div class="adjust-chips" aria-label="選擇修正節次">${periodChips}</div>` +
+    (state.players.length ? `<div class="adjust-chips" aria-label="選擇修正球員">${playerChips}</div>` : '') +
+    playerRows + teamSection + `</div>`;
+}
+
+function renderPadPanel() {
+  const panel = $('#pad-panel');
+  const curLabel = state.periods[state.current] || 'Q1';
+  const rules = getRules(state.match.periodMinutes);
+  const curTF = periodTeamFouls(state, state.current);
+  const tsCur = state.teamStats[state.current] || blankTeamPeriod();
+  const teamTot = {
+    orb: state.teamStats.reduce((s, x) => s + (x.orb || 0), 0),
+    drb: state.teamStats.reduce((s, x) => s + (x.drb || 0), 0),
+    tov: state.teamStats.reduce((s, x) => s + (x.tov || 0), 0)
+  };
+
+  let html = `<h2>記錄數據</h2>`;
+  html += `<div class="correct-bar ${correctMode ? 'on' : ''}">` +
+    `<button type="button" class="correct-toggle" data-correct-toggle="" aria-pressed="${correctMode}">${correctMode ? '修正模式開啟中（點按扣回）' : '按錯了，修正（扣回）'}</button>` +
+    `<button type="button" class="adjust-toggle ${adjustMode ? 'on' : ''}" data-adjust-toggle="" aria-pressed="${adjustMode}">加減修正（逐項 −／＋）</button>` +
+    `<div class="correct-note">${correctMode
+      ? `修正模式中：點下方任一數據按鍵，會扣回 <b>${esc(curLabel)}</b> 該項目 1 次；再點一次紅色按鈕即可恢復正常記錄。`
+      : '「修正」點數據按鍵扣回 1 次；「加減修正」逐項 −／＋，比賽結束後也能回到每一節修正球員、團隊數據與對手得分，總表同步更新並自動保存。犯滿／取消比賽資格的球員不可增加數據，但可扣回犯規恢復資格。'
+    }</div></div>`;
+
+  html += renderAdjustPanelHtml();
+
+  const p = state.players.find(x => x.id === state.selectedId);
+  if (!p) {
+    html += `<p class="empty-note">新增球員並點選後，這裡會出現大按鍵：投籃進球按「命中」、沒進按「出手」，籃板、助攻、抄截、阻攻、失誤和犯規點按鍵本身即可記錄；技術犯規（第一類／第二類）、阻斷犯規、惡性犯規、奪權犯規也會同時計入個人犯規，奪權犯規一次即取消比賽資格。開賽時按上方「開始計時」，標記在場上的五人會自動累計上場時間，暫停與換人時同步操作。球員命中時，${esc(curLabel)} 的團隊得分會自動加上去。</p>`;
+  } else {
+    const t = playerTotals(p);
+    const curSt = p.stats[state.current] || blankStats();
+    const pm = playerPlusMinus(state, p.id);
+    const fs = getFoulStatus(p, state.match.periodMinutes);
+    const disableAdd = fs.locked && !correctMode;
+
+    html += `<div class="pad-head">` +
+      `<span class="jersey">${esc(p.num || '—')}</span>` +
+      `<label>背號 <input class="num-input" id="pad-num-input" type="text" inputmode="numeric" maxlength="3" value="${esc(p.num)}" aria-label="編輯背號"></label>` +
+      `<label>姓名 <input class="name-input" id="pad-name-input" type="text" value="${esc(p.name)}" aria-label="編輯姓名"></label>` +
+      `<button type="button" class="court-toggle-btn ${p.onCourt ? 'sub-out' : 'sub-in'}" data-toggle-court="${p.id}">${p.onCourt ? '場上・換下場' : '替補・換上場'}</button>` +
+      `</div>`;
+
+    html += `<div class="pad-totals">總得分 <b>${t.points}</b>・上場 <b data-play-time="${p.id}">${fmtClock(p.playSeconds)}</b>・` +
+      `正負值 <b class="${pmClass(pm)}">${fmtPM(pm)}</b>・籃板 <b>${t.rebounds}</b>・助攻 <b>${t.ast}</b>・` +
+      `犯規 <b class="${fs.locked ? 'foul-out' : fs.warn ? 'foul-warn' : ''}">${t.pf}/${rules.foulLimit}</b>・` +
+      `2分 <b>${t.fg2m}/${t.fg2a}</b>・3分 <b>${t.fg3m}/${t.fg3a}</b>・罰球 <b>${t.ftm}/${t.fta}</b></div>`;
+
+    if (fs.ejected) {
+      html += `<div class="foul-alert full">🚫 ${esc(p.name)} 已被取消比賽資格（${esc(fs.ejectReason)}），不可再增加任何數據；如誤按請開啟「修正」或「加減修正」扣回犯規即可恢復。</div>`;
+    } else if (fs.fouledOut) {
+      html += `<div class="foul-alert full">🚫 ${esc(p.name)} 已犯滿離場（${fs.pf}/${fs.limit}），不可再增加數據；如誤按請開啟「修正」扣回犯規。</div>`;
+    } else if (fs.warn) {
+      html += `<div class="foul-alert warn">⚠️ 注意：${esc(p.name)} 目前個人犯規 ${fs.pf}/${fs.limit} 次，再 1 次即犯滿離場！</div>`;
+    }
+
+    const corrCls = correctMode ? ' correcting' : '';
+
+    // Shooting cards
+    const shots = [
+      { key: '2', label: '2分球', ptsText: '命中得 2 分', m: t.fg2m, a: t.fg2a, cm: curSt.fg2m, ca: curSt.fg2a, makeBtn: '得2分' },
+      { key: '3', label: '3分球', ptsText: '命中得 3 分', m: t.fg3m, a: t.fg3a, cm: curSt.fg3m, ca: curSt.fg3a, makeBtn: '得3分' },
+      { key: 'ft', label: '罰球', ptsText: '命中得 1 分', m: t.ftm, a: t.fta, cm: curSt.ftm, ca: curSt.fta, makeBtn: '得1分' }
+    ];
+    html += `<div class="stat-grid shoot">` + shots.map(sh =>
+      `<div class="shot-card">` +
+      `<div class="s-label"><span>${sh.label}</span><span class="s-sub">${sh.ptsText}</span></div>` +
+      `<div class="shot-line"><b>${sh.m}</b> / ${sh.a} <span class="pct">命中率 ${fmtPct(sh.m, sh.a)}</span></div>` +
+      `<div class="s-period">命中／出手・本節 ${sh.cm}/${sh.ca}</div>` +
+      `<div class="shot-btns">` +
+      `<button type="button" class="shot-btn make${corrCls}" data-shot="${sh.key}:make" ${disableAdd ? 'disabled' : ''}>${correctMode ? '− 命中' : '命中'}<small>${correctMode ? '扣回本節' : sh.makeBtn}</small></button>` +
+      `<button type="button" class="shot-btn attempt${corrCls}" data-shot="${sh.key}:miss" ${disableAdd ? 'disabled' : ''}>${correctMode ? '− 出手' : '出手'}<small>${correctMode ? '扣回未中' : '未中'}</small></button>` +
+      `</div></div>`
+    ).join('') + `</div>`;
+
+    // Rebounds & Box stats
+    html += `<div class="stat-group-title">籃板與攻守：點一下記錄一次，按錯開啟上方「修正」扣回</div>`;
+    html += `<div class="stat-grid other">` + OTHER_STATS.map(o => {
+      const val = t[o.key] || 0;
+      const curV = curSt[o.key] || 0;
+      let extraCls = '';
+      if (!correctMode && o.key === 'pf') {
+        if (fs.locked) extraCls = ' full';
+        else if (fs.warn) extraCls = ' warn';
+      }
+      const countTxt = o.key === 'pf' ? `${val}/${rules.foulLimit}` : String(val);
+      const periodTxt = o.key === 'pf' ? `本節 ${curV}・本節團隊犯規 ${curTF}` : `本節 ${curV}`;
+      return `<button type="button" class="stat-btn${extraCls}${corrCls}" data-stat="${o.key}" ${disableAdd ? 'disabled' : ''}>` +
+        `<span class="s-label">${correctMode ? '− ' : ''}${o.label}</span>` +
+        `<span class="s-count">${countTxt}</span>` +
+        `<span class="s-period">${periodTxt}</span></button>`;
+    }).join('') + `</div>`;
+
+    // Special Fouls
+    html += `<div class="stat-group-title">特殊犯規：點一下記錄一次，並同時計入個人犯規與本節團隊犯規<br>` +
+      `奪權犯規一次即取消比賽資格；技術犯規（第一類）兩次、惡性犯規兩次，或各一次，同樣取消比賽資格（紅色提醒），且所有數據無法再增加；犯滿的球員同樣不可再登記數據</div>`;
+    html += `<div class="stat-grid foul">` + SPECIAL_FOULS.map(sf => {
+      const val = t[sf.key] || 0;
+      const curV = curSt[sf.key] || 0;
+      return `<button type="button" class="stat-btn foul-btn${sf.dq ? ' dq-btn' : ''}${corrCls}" data-sf="${sf.key}" ${disableAdd ? 'disabled' : ''}>` +
+        `<span class="s-label">${correctMode ? '− ' : ''}${sf.label}</span>` +
+        `<span class="s-count">${val}</span>` +
+        `<span class="s-period">本節 ${curV}・${sf.sub}</span></button>`;
+    }).join('') + `</div>`;
+  }
+
+  // Team Stats
+  html += `<div class="stat-group-title">團隊數據（不算在球員身上，計入團隊總數）` +
+    `${esc(curLabel)} 團隊犯規 ${curTF} 次（個人犯規 +1，團隊犯規同時 +1；團隊犯規滿 ${rules.tfWarn} 次黃色提醒、${rules.tfFull} 次以上紅色提醒）</div>`;
+  html += `<div class="stat-grid team">` + TEAM_STAT_META.map(tm =>
+    `<button type="button" class="stat-btn team-btn${correctMode ? ' correcting' : ''}" data-team="${tm.key}" aria-label="記錄${tm.label}一次，不歸球員">` +
+    `<span class="s-label">${correctMode ? '− ' : ''}${tm.label}</span>` +
+    `<span class="s-count">${teamTot[tm.key]}</span>` +
+    `<span class="s-period">本節 ${tsCur[tm.key] || 0}</span></button>`
+  ).join('') + `</div>`;
+
+  panel.innerHTML = html;
+}
+
+function buildTeamTableHtml() {
+  const rules = getRules(state.match.periodMinutes);
+  const rows = state.periods.map((lb, i) => {
+    const a = periodTeamAgg(state, i);
+    const hs = periodHomeScore(state, i);
+    const as = state.opp[i] || 0;
+    const tfCls = a.teamFouls >= rules.tfFull ? 'foul-full-cell' : a.teamFouls >= rules.tfWarn ? 'foul-warn-cell' : '';
+    return `<tr class="${i === state.current && !state.finished ? 'current-row' : ''}">` +
+      `<td>${esc(lb)}</td><td>${hs}:${as}</td><td><b>${a.points}</b></td>` +
+      `<td>${a.fg2m}/${a.fg2a} <span class="pct">${fmtPct(a.fg2m, a.fg2a)}</span></td>` +
+      `<td>${a.fg3m}/${a.fg3a} <span class="pct">${fmtPct(a.fg3m, a.fg3a)}</span></td>` +
+      `<td>${a.ftm}/${a.fta} <span class="pct">${fmtPct(a.ftm, a.fta)}</span></td>` +
+      `<td>${a.orb}</td><td>${a.drb}</td><td><b>${a.rebounds}</b></td>` +
+      `<td>${a.ast}</td><td>${a.stl}</td><td>${a.blk}</td><td>${a.tov}</td>` +
+      `<td class="${tfCls}">${a.teamFouls}</td></tr>`;
+  }).join('');
+
+  const tt = allTeamTotals(state);
+  const totalRow = `<tr class="total-row">` +
+    `<td>全場合計</td><td>${totalHomeScore(state)}:${totalAwayScore(state)}</td><td>${tt.points}</td>` +
+    `<td>${tt.fg2m}/${tt.fg2a} <span class="pct">${fmtPct(tt.fg2m, tt.fg2a)}</span></td>` +
+    `<td>${tt.fg3m}/${tt.fg3a} <span class="pct">${fmtPct(tt.fg3m, tt.fg3a)}</span></td>` +
+    `<td>${tt.ftm}/${tt.fta} <span class="pct">${fmtPct(tt.ftm, tt.fta)}</span></td>` +
+    `<td>${tt.orb}</td><td>${tt.drb}</td><td>${tt.rebounds}</td>` +
+    `<td>${tt.ast}</td><td>${tt.stl}</td><td>${tt.blk}</td><td>${tt.tov}</td>` +
+    `<td>${tt.teamFouls}</td></tr>`;
+
+  return `<div class="panel table-panel"><table class="team-table">` +
+    `<thead><tr><th>節次</th><th>比分</th><th>得分</th><th>2分</th><th>3分</th><th>罰球</th>` +
+    `<th>進攻籃板</th><th>防守籃板</th><th>總籃板</th><th>助攻</th><th>抄截</th><th>阻攻</th><th>失誤</th><th>團隊犯規</th></tr></thead>` +
+    `<tbody>${rows}${totalRow}</tbody></table></div>`;
+}
+
+function renderTeamTab() {
+  const sec = $('#tab-team');
+  if (activeTab !== 'team') return;
+  if (!state.players.length && totalAwayScore(state) === 0) {
+    sec.innerHTML = `<div class="panel"><h2>團隊每節數據</h2><p class="empty-note">還沒有球員數據。先在「記錄數據」新增球員並開始記錄，每節的團隊數據會自動整理在這裡。</p></div>`;
+    return;
+  }
+  const rules = getRules(state.match.periodMinutes);
+  sec.innerHTML = `<h2 class="section-title">團隊每節數據</h2>` + buildTeamTableHtml() +
+    `<p class="team-foul-note">每節 <b>${rules.mins} 分鐘</b>：團隊犯規滿 <b>${rules.tfWarn} 次</b>黃色提醒、<b>${rules.tfFull} 次以上</b>紅色提醒（包含該節所有球員的個人犯規與特殊犯規）。</p>`;
+}
+
+function renderSummaryTab() {
+  const sec = $('#tab-summary');
+  if (activeTab !== 'summary') return;
+
+  const actionsHtml = `<div class="summary-actions">` +
+    `<button type="button" class="btn-good send-btn-big" data-act="download-json">下載比賽數據（JSON）</button>` +
+    `<button type="button" class="btn-primary send-btn-big" data-act="open-send">傳給主人</button>` +
+    `<button type="button" class="btn-ghost" data-act="open-image">下載數據圖片</button>` +
+    `<button type="button" class="btn-ghost" data-act="open-adjust">加減修正（回到各節）</button>` +
+    `<button type="button" class="btn-ghost" data-act="copy-summary">複製文字總表</button>` +
+    `<button type="button" class="btn-ghost" data-act="open-export">下載／分享文字總表</button>` +
+    `<button type="button" class="btn-danger" data-act="open-reset">開始新的一場／重置</button>` +
+    `</div>`;
+
+  if (!state.players.length) {
+    sec.innerHTML = `<div class="panel"><h2>比賽總表</h2><p class="empty-note">還沒有球員數據。記錄完成後，這裡會整理出球員與團隊的完整總表。</p>${actionsHtml}</div>`;
+    return;
+  }
+
+  const m = state.match;
+  const rules = getRules(m.periodMinutes);
+  const hScore = totalHomeScore(state);
+  const aScore = totalAwayScore(state);
+  const home = m.home || '我方';
+  const away = m.away || '對手';
+  const winStr = !state.finished
+    ? '進行中'
+    : (hScore > aScore ? `${home} 獲勝` : hScore < aScore ? `${away} 獲勝` : '平手');
+  const qStr = state.periods.map((lb, i) => `${lb} ${periodHomeScore(state, i)}:${state.opp[i] || 0}`).join('、');
+
+  const sorted = sortedPlayersByPoints(state);
+  const ptsLeader = sorted[0];
+  const rebLeader = [...state.players].sort((a, b) => playerTotals(b).rebounds - playerTotals(a).rebounds || playerTotals(b).points - playerTotals(a).points)[0];
+  const astLeader = [...state.players].sort((a, b) => playerTotals(b).ast - playerTotals(a).ast || playerTotals(b).points - playerTotals(a).points)[0];
+
+  const ptL = playerTotals(ptsLeader);
+  const rbL = playerTotals(rebLeader);
+  const asL = playerTotals(astLeader);
+
+  // Scoring table
+  const scoreHeadCols = state.periods.map(lb => `<th>${esc(lb)}</th>`).join('');
+  const scoreRows = sorted.map(p => {
+    const t = playerTotals(p);
+    const pCols = state.periods.map((_, i) => `<td>${playerPeriodPts(p.stats[i])}</td>`).join('');
+    return `<tr><td>${p.num ? '#' + esc(p.num) + ' ' : ''}${esc(p.name)}</td>${pCols}<td><b>${t.points}</b></td>` +
+      `<td>${t.fg2m}/${t.fg2a} <span class="pct">${fmtPct(t.fg2m, t.fg2a)}</span></td>` +
+      `<td>${t.fg3m}/${t.fg3a} <span class="pct">${fmtPct(t.fg3m, t.fg3a)}</span></td>` +
+      `<td>${t.ftm}/${t.fta} <span class="pct">${fmtPct(t.ftm, t.fta)}</span></td></tr>`;
+  }).join('');
+  const tt = allTeamTotals(state);
+  const totalQCols = state.periods.map((_, i) => `<td>${periodHomeScore(state, i)}</td>`).join('');
+  const scoreTotalRow = `<tr class="total-row"><td>全隊合計</td>${totalQCols}<td>${tt.points}</td>` +
+    `<td>${tt.fg2m}/${tt.fg2a} <span class="pct">${fmtPct(tt.fg2m, tt.fg2a)}</span></td>` +
+    `<td>${tt.fg3m}/${tt.fg3a} <span class="pct">${fmtPct(tt.fg3m, tt.fg3a)}</span></td>` +
+    `<td>${tt.ftm}/${tt.fta} <span class="pct">${fmtPct(tt.ftm, tt.fta)}</span></td></tr>`;
+
+  // Box stats table
+  const otherRows = sorted.map(p => {
+    const t = playerTotals(p);
+    const pm = playerPlusMinus(state, p.id);
+    const fs = getFoulStatus(p, state.match.periodMinutes);
+    const fCls = fs.locked ? 'foul-full-cell' : fs.warn ? 'foul-warn-cell' : '';
+    const fNote = fs.ejected ? `${t.pf}（取消資格）` : String(t.pf);
+    return `<tr><td>${p.num ? '#' + esc(p.num) + ' ' : ''}${esc(p.name)}</td>` +
+      `<td>${fmtClock(p.playSeconds)}</td>` +
+      `<td>${t.orb}</td><td>${t.drb}</td><td><b>${t.rebounds}</b></td>` +
+      `<td>${t.ast}</td><td>${t.stl}</td><td>${t.blk}</td><td>${t.tov}</td>` +
+      `<td class="${fCls}">${fNote}</td>` +
+      `<td class="${pmClass(pm)}">${fmtPM(pm)}</td></tr>`;
+  }).join('');
+  const otherTotalRow = `<tr class="total-row"><td>全隊合計</td><td>—</td>` +
+    `<td>${tt.orb}</td><td>${tt.drb}</td><td>${tt.rebounds}</td>` +
+    `<td>${tt.ast}</td><td>${tt.stl}</td><td>${tt.blk}</td><td>${tt.tov}</td>` +
+    `<td>${tt.teamFouls}</td><td>—</td></tr>`;
+
+  // Special foul summary table (if any special fouls recorded)
+  const hasSpecial = state.players.some(p => {
+    const t = playerTotals(p);
+    return t.tech1 + t.tech2 + t.stopF + t.malF + t.dqF > 0;
+  });
+  let specialHtml = '';
+  if (hasSpecial) {
+    const sfRows = sorted.filter(p => {
+      const t = playerTotals(p);
+      return t.tech1 + t.tech2 + t.stopF + t.malF + t.dqF > 0;
+    }).map(p => {
+      const t = playerTotals(p);
+      const fs = getFoulStatus(p, state.match.periodMinutes);
+      return `<tr><td>${p.num ? '#' + esc(p.num) + ' ' : ''}${esc(p.name)}</td>` +
+        `<td>${t.tech1}</td><td>${t.tech2}</td><td>${t.stopF}</td><td>${t.malF}</td><td>${t.dqF}</td>` +
+        `<td class="${fs.ejected ? 'foul-full-cell' : ''}">${fs.ejected ? '取消比賽資格' : '正常'}</td></tr>`;
+    }).join('');
+    specialHtml = `<h3 class="section-title">特殊犯規紀錄</h3>` +
+      `<div class="panel table-panel"><table class="foul-table"><thead><tr><th>球員</th><th>技術犯規（第一類）</th><th>技術犯規（第二類）</th><th>阻斷犯規</th><th>惡性犯規</th><th>奪權犯規</th><th>狀態</th></tr></thead><tbody>${sfRows}</tbody></table></div>`;
+  }
+
+  sec.innerHTML =
+    `<div class="panel result-line">` +
+    `<div>${esc(m.name ? m.name + '　・　' : '')}${esc(m.date)}　・　${esc(m.time)}　・　每節 ${rules.mins} 分鐘（犯滿 ${rules.foulLimit} 次）　・　團隊犯規滿 ${rules.tfWarn} 次黃色提醒、${rules.tfFull} 次以上紅色提醒</div>` +
+    `<div class="big">${esc(home)} ${hScore}: ${aScore} ${esc(away)}</div>` +
+    `<div>獲勝隊伍：${esc(winStr)}　・　每節比分 ${esc(qStr)}</div>` +
+    `</div>` +
+    `<h3 class="section-title">本場領先者</h3>` +
+    `<div class="leaders">` +
+    `<div class="leader"><div class="l-label">得分王</div><div class="l-name">${esc(ptsLeader.name)}</div><div class="l-val">${ptL.points} 分（2分 ${ptL.fg2m}/${ptL.fg2a}・3分 ${ptL.fg3m}/${ptL.fg3a}・罰球 ${ptL.ftm}/${ptL.fta}）</div></div>` +
+    `<div class="leader"><div class="l-label">籃板王（總籃板）</div><div class="l-name">${esc(rebLeader.name)}</div><div class="l-val">${rbL.rebounds} 個（進攻 ${rbL.orb}・防守 ${rbL.drb}）</div></div>` +
+    `<div class="leader"><div class="l-label">助攻王</div><div class="l-name">${esc(astLeader.name)}</div><div class="l-val">${asL.ast} 次助攻</div></div>` +
+    `</div>` +
+    `<h3 class="section-title">球員得分表（依得分排序）</h3>` +
+    `<div class="panel table-panel"><table><thead><tr><th>球員</th>${scoreHeadCols}<th>總分</th><th>2分</th><th>3分</th><th>罰球</th></tr></thead><tbody>${scoreRows}${scoreTotalRow}</tbody></table></div>` +
+    `<h3 class="section-title">球員攻守數據表</h3>` +
+    `<div class="panel table-panel"><table class="other-table"><thead><tr><th>球員</th><th>上場時間</th><th>進攻籃板</th><th>防守籃板</th><th>總籃板</th><th>助攻</th><th>抄截</th><th>阻攻</th><th>失誤</th><th>犯規</th><th>正負值</th></tr></thead><tbody>${otherRows}${otherTotalRow}</tbody></table></div>` +
+    specialHtml +
+    `<h3 class="section-title">團隊每節數據</h3>` +
+    buildTeamTableHtml() +
+    actionsHtml;
+}
+
+function renderHistoryTab() {
+  const sec = $('#tab-history');
+  if (activeTab !== 'history') return;
+
+  const sorted = [...games].sort((a, b) => b.updatedAt - a.updatedAt);
+  const itemsHtml = sorted.map(g => {
+    const st = g.state;
+    const isCur = g.id === currentGameId;
+    const title = st.match.name || `${st.match.home || '我方'} vs ${st.match.away || '對手'}`;
+    const hs = totalHomeScore(st);
+    const as = totalAwayScore(st);
+    const statusTxt = st.finished ? '已結束' : `進行中・${st.periods[st.current] || 'Q1'}`;
+    return `<li class="history-item ${isCur ? 'current' : ''}">` +
+      `<div class="history-main">` +
+      `<div class="history-title">${esc(title)}${isCur ? '<span class="cur-tag">目前比賽</span>' : ''}</div>` +
+      `<div class="history-sub">${esc(st.match.date)}・${esc(st.match.time)}・${esc(st.match.home || '我方')} vs ${esc(st.match.away || '對手')}・每節 ${st.match.periodMinutes} 分鐘・${st.players.length} 位球員・${statusTxt}・最後保存 ${fmtShortDateTime(g.updatedAt)}</div>` +
+      `</div>` +
+      `<div class="history-score"><div class="hs">${hs} : ${as}</div><div class="hu">${statusTxt}</div></div>` +
+      `<div class="history-btns">` +
+      `<button type="button" class="history-open" data-hist-open="${esc(g.id)}" ${isCur ? 'disabled' : ''}>${isCur ? '目前比賽' : '開啟'}</button>` +
+      `<button type="button" class="history-json" data-hist-json="${esc(g.id)}" aria-label="下載 ${esc(title)} JSON">下載 JSON</button>` +
+      `<button type="button" class="history-del" data-hist-del="${esc(g.id)}" aria-label="刪除 ${esc(title)}">刪除</button>` +
+      `</div></li>`;
+  }).join('');
+
+  sec.innerHTML = `<div class="panel">` +
+    `<div class="history-head">` +
+    `<h2>本機保存的比賽</h2>` +
+    `<button type="button" class="btn-primary" data-act="new-keep">＋新比賽（保留名單）</button>` +
+    `<button type="button" class="btn-ghost" data-act="new-blank">＋空白新比賽</button>` +
+    `</div>` +
+    `<p class="history-note">每一場比賽都會<b>自動保存到這台裝置的瀏覽器裡</b>，重新整理、關掉再打開都還在；開始新的一場時，舊比賽會留在下面隨時可開啟修正。獨立網頁版支援直接點<b>「下載 JSON」</b>把單場或全部比賽存成 <code>.json</code> 檔案，也支援重新匯入備份。</p>` +
+    `<ul class="history-list">${itemsHtml}</ul>` +
+    `<div class="backup-row">` +
+    `<button type="button" class="btn-good" data-act="download-json">下載本場 JSON</button>` +
+    `<button type="button" class="btn-primary" data-act="open-send">傳給主人（目前這場）</button>` +
+    `<button type="button" class="btn-ghost" data-act="download-all-json">下載全部備份（JSON）</button>` +
+    `<button type="button" class="btn-ghost" data-act="import-backup">匯入備份（JSON / TXT）</button>` +
+    `</div></div>`;
+}
+
+function renderActionBar() {
+  const curLabel = state.periods[state.current] || 'Q1';
+  const rem = state.clock.remaining[state.current] ?? periodDefaultSec(state.current, state.match.periodMinutes);
+  const hs = periodHomeScore(state, state.current);
+  const as = state.opp[state.current] || 0;
+  const hTot = totalHomeScore(state);
+  const aTot = totalAwayScore(state);
+  const rules = getRules(state.match.periodMinutes);
+  const tf = periodTeamFouls(state, state.current);
+  const tfCls = tf >= rules.tfFull ? 'tf-full' : tf >= rules.tfWarn ? 'tf-warn' : '';
+
+  if (state.finished) {
+    $('#now-info').innerHTML = `比賽結束　<span class="dim">總分 ${hTot}: ${aTot}</span>`;
+  } else {
+    $('#now-info').innerHTML = `目前 ${esc(curLabel)}　剩餘 <span data-clock-time="">${fmtClock(rem)}</span>　` +
+      `本節 ${hs}: ${as}　<span class="tf-info ${tfCls}">團隊犯規 ${tf}</span>　` +
+      `<span class="dim">每節 ${rules.mins} 分鐘・總分 ${hTot}: ${aTot}</span>`;
+  }
+
+  const cBtn = $('#correct-btn');
+  cBtn.classList.toggle('active', correctMode);
+  cBtn.setAttribute('aria-pressed', String(correctMode));
+
+  $('#undo-btn').disabled = !state.history.length;
+  $('#finish-btn').textContent = state.finished ? '繼續記錄' : '結束比賽';
+
+  const endBtn = $('#end-period-btn');
+  if (state.finished) {
+    endBtn.textContent = '比賽已結束';
+  } else if (state.current < state.periods.length - 1) {
+    endBtn.textContent = `結束 ${curLabel}，進入 ${state.periods[state.current + 1]}`;
+  } else if (hTot === aTot) {
+    endBtn.textContent = `結束 ${curLabel}，進入延長賽`;
+  } else {
+    endBtn.textContent = `結束 ${curLabel}，結束比賽`;
+  }
+}
+
+function renderAll() {
+  renderMatchInfo();
+  renderScoreboard();
+  renderClockPanel();
+  if (activeTab === 'record') {
+    renderRoster();
+    renderPadPanel();
+  }
+  renderTeamTab();
+  renderSummaryTab();
+  renderHistoryTab();
+  renderActionBar();
+}
+
+/* ================= Modals (Send / Export / Image / Reset) ================= */
+
+function openSendModal() {
+  const entry = getCurrentGameEntry();
+  const st = entry.state;
+  const h = totalHomeScore(st);
+  const a = totalAwayScore(st);
+  const title = st.match.name || '未命名比賽';
+  const statusStr = st.finished ? '已結束' : '尚未結束';
+  const sendText = buildSendText(entry);
+
+  $('#send-meta').textContent = `編號 ${entry.id}｜${title}｜${st.match.date}｜${st.match.home || '我方'} ${h}: ${a} ${st.match.away || '對手'}｜球員 ${st.players.length} 位・紀錄 ${st.history.length} 筆｜${statusStr}`;
+
+  const canShare = typeof navigator.share === 'function';
+  const statusEl = $('#send-status');
+  statusEl.className = 'send-status ok';
+  statusEl.textContent = canShare
+    ? '已解除沙箱限制：可直接點綠色按鈕下載 .json 檔，或使用手機分享／複製貼到 LINE。'
+    : '已解除沙箱限制：可直接點上方綠色按鈕下載 .json 檔案，或複製數據貼到 LINE。';
+
+  $('#send-text').value = sendText;
+
+  // Prepare .txt download link
+  lastBlobUrls.forEach(u => URL.revokeObjectURL(u));
+  lastBlobUrls = [];
+  const txtBlob = new Blob([sendText], { type: 'text/plain;charset=utf-8' });
+  const txtUrl = URL.createObjectURL(txtBlob);
+  lastBlobUrls.push(txtUrl);
+  const dlLink = $('#send-download-txt');
+  dlLink.href = txtUrl;
+  dlLink.download = `${gameFilenameBase(st)}_完整備份.txt`;
+
+  $('#send-modal').hidden = false;
+}
+
+function openExportModal() {
+  $('#export-text').value = buildSummaryText(state);
+  $('#export-modal').hidden = false;
+}
+
+function generateSummaryCanvas() {
+  const st = state;
+  const m = st.match;
+  const rules = getRules(m.periodMinutes);
+  const sorted = sortedPlayersByPoints(st);
+  const tt = allTeamTotals(st);
+  const hScore = totalHomeScore(st);
+  const aScore = totalAwayScore(st);
+  const home = m.home || '我方';
+  const away = m.away || '對手';
+
+  const W = 1400;
+  const pad = 34;
+  const rowH = 38;
+  const headH = 178;
+  const leaderH = sorted.length ? 104 : 0;
+  const pSectionH = sorted.length ? (48 + rowH * (sorted.length + 2) + 22) : 0;
+  const tSectionH = 48 + rowH * (st.periods.length + 2) + 34;
+  const H = headH + leaderH + pSectionH + tSectionH + 30;
+
+  const dpr = 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const font = (weight, size) => `${weight} ${size}px "Noto Sans TC", system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif`;
+
+  const roundRect = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  // White card background
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  // Navy header
+  ctx.fillStyle = '#0f1c2e';
+  ctx.fillRect(0, 0, W, headH - 6);
+  ctx.fillStyle = '#e85d04';
+  ctx.fillRect(0, headH - 6, W, 6);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(900, 28);
+  ctx.textAlign = 'left';
+  ctx.fillText(m.name ? `籃球比賽總表｜${m.name}` : '籃球比賽總表', pad, 46);
+
+  ctx.fillStyle = '#b9c9dc';
+  ctx.font = font(700, 16);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${m.date}  ${m.time}  每節 ${rules.mins} 分鐘・犯滿 ${rules.foulLimit} 次・團隊犯規滿 ${rules.tfWarn} 黃 ${rules.tfFull} 紅`, W - pad, 44);
+
+  // Center score
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(900, 50);
+  ctx.fillText(`${hScore} : ${aScore}`, W / 2, 108);
+  ctx.fillStyle = '#b9c9dc';
+  ctx.font = font(700, 22);
+  ctx.textAlign = 'right';
+  ctx.fillText(home, W / 2 - 96, 102);
+  ctx.textAlign = 'left';
+  ctx.fillText(away, W / 2 + 96, 102);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffb37a';
+  ctx.font = font(900, 17);
+  const stText = !st.finished ? '比賽尚未結束' : (hScore > aScore ? `${home} 獲勝` : hScore < aScore ? `${away} 獲勝` : '雙方平手');
+  ctx.fillText(stText, W / 2, 134);
+
+  ctx.fillStyle = '#b9c9dc';
+  ctx.font = font(700, 15);
+  const qLine = '每節比分   ' + st.periods.map((lb, i) => `${lb} ${periodHomeScore(st, i)}:${st.opp[i] || 0}`).join('   ・   ');
+  ctx.fillText(qLine, W / 2, 158);
+
+  let y = headH + 20;
+
+  // Leaders
+  if (sorted.length) {
+    const ptsL = sorted[0];
+    const rebL = [...st.players].sort((a, b) => playerTotals(b).rebounds - playerTotals(a).rebounds)[0];
+    const astL = [...st.players].sort((a, b) => playerTotals(b).ast - playerTotals(a).ast)[0];
+    const cards = [
+      { title: '得分王', name: ptsL.name, val: `${playerTotals(ptsL).points} 分` },
+      { title: '籃板王（總籃板）', name: rebL.name, val: `${playerTotals(rebL).rebounds} 個（進攻 ${playerTotals(rebL).orb}・防守 ${playerTotals(rebL).drb}）` },
+      { title: '助攻王', name: astL.name, val: `${playerTotals(astL).ast} 次助攻` }
+    ];
+    const gap = 16;
+    const cw = (W - pad * 2 - gap * 2) / 3;
+    cards.forEach((c, idx) => {
+      const cx = pad + idx * (cw + gap);
+      roundRect(cx, y, cw, 76, 12);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#d7dee8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e85d04';
+      ctx.font = font(900, 14);
+      ctx.fillText(c.title, cx + 16, y + 26);
+
+      ctx.fillStyle = '#16202c';
+      ctx.font = font(900, 22);
+      ctx.fillText(c.name, cx + 16, y + 58);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#16202c';
+      ctx.font = font(700, 15);
+      ctx.fillText(c.val, cx + cw - 16, y + 58);
+    });
+    y += leaderH;
+  }
+
+  // Helper to draw a table
+  const drawTable = (title, cols, rows, totalRow) => {
+    ctx.fillStyle = '#e85d04';
+    ctx.fillRect(pad, y + 4, 5, 22);
+    ctx.fillStyle = '#16202c';
+    ctx.font = font(900, 20);
+    ctx.textAlign = 'left';
+    ctx.fillText(title, pad + 14, y + 23);
+    y += 38;
+
+    const totalW = W - pad * 2;
+    const sumFlex = cols.reduce((s, c) => s + c.w, 0);
+    const widths = cols.map(c => (c.w / sumFlex) * totalW);
+    const allRows = [null, ...rows, totalRow];
+    const tblH = allRows.length * rowH;
+
+    ctx.save();
+    roundRect(pad, y, totalW, tblH, 10);
+    ctx.clip();
+
+    // Header
+    ctx.fillStyle = '#0f1c2e';
+    ctx.fillRect(pad, y, totalW, rowH);
+    let x = pad;
+    cols.forEach((c, ci) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = font(900, 14);
+      ctx.textAlign = ci === 0 ? 'left' : 'center';
+      ctx.fillText(c.label, ci === 0 ? x + 12 : x + widths[ci] / 2, y + 24);
+      x += widths[ci];
+    });
+
+    // Body rows
+    rows.forEach((r, ri) => {
+      const ry = y + (ri + 1) * rowH;
+      ctx.fillStyle = ri % 2 === 0 ? '#ffffff' : '#f8fafc';
+      ctx.fillRect(pad, ry, totalW, rowH);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, ry + rowH); ctx.lineTo(pad + totalW, ry + rowH); ctx.stroke();
+
+      let rx = pad;
+      r.forEach((cell, ci) => {
+        ctx.fillStyle = cell.color || '#16202c';
+        ctx.font = font(cell.bold ? 900 : 500, 14);
+        ctx.textAlign = ci === 0 ? 'left' : 'center';
+        ctx.fillText(String(cell.text), ci === 0 ? rx + 12 : rx + widths[ci] / 2, ry + 24);
+        rx += widths[ci];
+      });
+    });
+
+    // Total row
+    const ty = y + (rows.length + 1) * rowH;
+    ctx.fillStyle = '#fff1e6';
+    ctx.fillRect(pad, ty, totalW, rowH);
+    let tx = pad;
+    totalRow.forEach((cell, ci) => {
+      ctx.fillStyle = cell.color || '#16202c';
+      ctx.font = font(900, 14.5);
+      ctx.textAlign = ci === 0 ? 'left' : 'center';
+      ctx.fillText(String(cell.text), ci === 0 ? tx + 12 : tx + widths[ci] / 2, ty + 24);
+      tx += widths[ci];
+    });
+
+    ctx.restore();
+    roundRect(pad, y, totalW, tblH, 10);
+    ctx.strokeStyle = '#d7dee8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    y += tblH + 26;
+  };
+
+  if (sorted.length) {
+    const pCols = [
+      { label: '球員', w: 2.1 },
+      { label: '上場時間', w: 1.2 },
+      ...st.periods.map(lb => ({ label: lb, w: 0.7 })),
+      { label: '總分', w: 0.9 },
+      { label: '2分', w: 1.5 },
+      { label: '3分', w: 1.5 },
+      { label: '罰球', w: 1.5 },
+      { label: '進攻板', w: 0.9 },
+      { label: '防守板', w: 0.9 },
+      { label: '總籃板', w: 0.9 },
+      { label: '助攻', w: 0.75 },
+      { label: '抄截', w: 0.75 },
+      { label: '阻攻', w: 0.75 },
+      { label: '失誤', w: 0.75 },
+      { label: '犯規', w: 0.75 },
+      { label: '正負值', w: 0.9 }
+    ];
+    const pRows = sorted.map(p => {
+      const t = playerTotals(p);
+      const pm = playerPlusMinus(st, p.id);
+      return [
+        { text: `${p.num ? '#' + p.num + ' ' : ''}${p.name}`, bold: true },
+        { text: fmtClock(p.playSeconds) },
+        ...st.periods.map((_, i) => ({ text: playerPeriodPts(p.stats[i]) })),
+        { text: t.points, bold: true, color: '#e85d04' },
+        { text: `${t.fg2m}/${t.fg2a} ${fmtPct(t.fg2m, t.fg2a)}` },
+        { text: `${t.fg3m}/${t.fg3a} ${fmtPct(t.fg3m, t.fg3a)}` },
+        { text: `${t.ftm}/${t.fta} ${fmtPct(t.ftm, t.fta)}` },
+        { text: t.orb },
+        { text: t.drb },
+        { text: t.rebounds, bold: true },
+        { text: t.ast },
+        { text: t.stl },
+        { text: t.blk },
+        { text: t.tov },
+        { text: t.pf, color: t.pf >= rules.foulLimit ? '#c92a2a' : undefined, bold: t.pf >= rules.foulLimit },
+        { text: fmtPM(pm), color: pm > 0 ? '#0e7c5b' : pm < 0 ? '#c92a2a' : '#64748a', bold: true }
+      ];
+    });
+    const pTotRow = [
+      { text: '全隊合計' },
+      { text: '—' },
+      ...st.periods.map((_, i) => ({ text: periodHomeScore(st, i) })),
+      { text: tt.points, color: '#e85d04' },
+      { text: `${tt.fg2m}/${tt.fg2a} ${fmtPct(tt.fg2m, tt.fg2a)}` },
+      { text: `${tt.fg3m}/${tt.fg3a} ${fmtPct(tt.fg3m, tt.fg3a)}` },
+      { text: `${tt.ftm}/${tt.fta} ${fmtPct(tt.ftm, tt.fta)}` },
+      { text: tt.orb },
+      { text: tt.drb },
+      { text: tt.rebounds },
+      { text: tt.ast },
+      { text: tt.stl },
+      { text: tt.blk },
+      { text: tt.tov },
+      { text: tt.teamFouls },
+      { text: '—' }
+    ];
+    drawTable('球員個人數據（依得分排序）', pCols, pRows, pTotRow);
+  }
+
+  const tCols = [
+    { label: '節次', w: 1.1 },
+    { label: '比分', w: 1.1 },
+    { label: '得分', w: 0.9 },
+    { label: '2分', w: 1.6 },
+    { label: '3分', w: 1.6 },
+    { label: '罰球', w: 1.6 },
+    { label: '進攻籃板', w: 1.0 },
+    { label: '防守籃板', w: 1.0 },
+    { label: '總籃板', w: 1.0 },
+    { label: '助攻', w: 0.8 },
+    { label: '抄截', w: 0.8 },
+    { label: '阻攻', w: 0.8 },
+    { label: '失誤', w: 0.8 },
+    { label: '團隊犯規', w: 1.0 }
+  ];
+  const tRows = st.periods.map((lb, i) => {
+    const a = periodTeamAgg(st, i);
+    return [
+      { text: lb, bold: true },
+      { text: `${periodHomeScore(st, i)}:${st.opp[i] || 0}` },
+      { text: a.points, bold: true, color: '#e85d04' },
+      { text: `${a.fg2m}/${a.fg2a} ${fmtPct(a.fg2m, a.fg2a)}` },
+      { text: `${a.fg3m}/${a.fg3a} ${fmtPct(a.fg3m, a.fg3a)}` },
+      { text: `${a.ftm}/${a.fta} ${fmtPct(a.ftm, a.fta)}` },
+      { text: a.orb },
+      { text: a.drb },
+      { text: a.rebounds, bold: true },
+      { text: a.ast },
+      { text: a.stl },
+      { text: a.blk },
+      { text: a.tov },
+      { text: a.teamFouls, color: a.teamFouls >= rules.tfFull ? '#c92a2a' : undefined, bold: a.teamFouls >= rules.tfWarn }
+    ];
+  });
+  const tTotRow = [
+    { text: '全場合計' },
+    { text: `${hScore}:${aScore}` },
+    { text: tt.points, color: '#e85d04' },
+    { text: `${tt.fg2m}/${tt.fg2a} ${fmtPct(tt.fg2m, tt.fg2a)}` },
+    { text: `${tt.fg3m}/${tt.fg3a} ${fmtPct(tt.fg3m, tt.fg3a)}` },
+    { text: `${tt.ftm}/${tt.fta} ${fmtPct(tt.ftm, tt.fta)}` },
+    { text: tt.orb },
+    { text: tt.drb },
+    { text: tt.rebounds },
+    { text: tt.ast },
+    { text: tt.stl },
+    { text: tt.blk },
+    { text: tt.tov },
+    { text: tt.teamFouls }
+  ];
+  drawTable('團隊每節數據', tCols, tRows, tTotRow);
+
+  return canvas;
+}
+
+let lastImageDataUrl = '';
+
+function openImageModal() {
+  const canvas = generateSummaryCanvas();
+  lastImageDataUrl = canvas.toDataURL('image/png');
+  $('#image-preview').src = lastImageDataUrl;
+  $('#image-modal').hidden = false;
+}
+
+function startNewGame(keepRoster) {
+  pauseClock();
+  persistStore(false);
+  const nextId = genGameId();
+  const nextState = createFreshState(keepRoster ? state.players : null, state.match);
+  currentGameId = nextId;
+  state = nextState;
+  games.unshift({ id: currentGameId, updatedAt: Date.now(), state });
+  correctMode = false;
+  adjustMode = false;
+  adjustPeriod = 0;
+  adjustPlayerId = state.selectedId;
+  persistStore();
+  setActiveTab('record');
+  showToast(keepRoster ? '已開始新比賽（保留球員名單）' : '已開始空白新比賽');
+}
+
+function deleteCurrentAndRestart() {
+  pauseClock();
+  games = games.filter(g => g.id !== currentGameId);
+  currentGameId = genGameId();
+  state = createFreshState();
+  games.unshift({ id: currentGameId, updatedAt: Date.now(), state });
+  correctMode = false;
+  adjustMode = false;
+  adjustPeriod = 0;
+  adjustPlayerId = null;
+  persistStore();
+  setActiveTab('record');
+  showToast('已刪除該場比賽並重新開始');
+}
+
+/* ================= Event Wiring ================= */
+
+function wireEvents() {
+  // Match info inputs
+  $('#m-name').addEventListener('input', e => { state.match.name = e.target.value; persistStore(); });
+  $('#m-date').addEventListener('change', e => { state.match.date = e.target.value; persistStore(); });
+  $('#m-time').addEventListener('change', e => { state.match.time = e.target.value; persistStore(); });
+  $('#m-home').addEventListener('input', e => { state.match.home = e.target.value || '我方'; persistStore(); renderScoreboard(); });
+  $('#m-away').addEventListener('input', e => { state.match.away = e.target.value || '對手'; persistStore(); renderScoreboard(); });
+  $('#m-period-minutes').addEventListener('change', e => {
+    const oldSec = getRules(state.match.periodMinutes).periodSec;
+    const newMins = Number(e.target.value) === 8 ? 8 : 10;
+    const newSec = getRules(newMins).periodSec;
+    state.match.periodMinutes = newMins;
+    for (let i = 0; i < Math.min(4, state.clock.remaining.length); i++) {
+      if (state.clock.remaining[i] === oldSec) state.clock.remaining[i] = newSec;
+    }
+    persistStore();
+    renderAll();
+    showToast(`已切換為每節 ${newMins} 分鐘（犯滿 ${getRules(newMins).foulLimit} 次）`);
+  });
+  $('#save-status').addEventListener('click', () => setActiveTab('history'));
+
+  // Scoreboard quarter switching & opponent buttons
+  $('#sb-quarters').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-period]');
+    if (btn) switchPeriod(Number(btn.dataset.period));
+  });
+  $$('.opp-btns button[data-opp]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const pts = Number(btn.dataset.opp);
+      applyOppDelta(state.current, pts, pts < 0);
+    });
+  });
+
+  // Clock buttons
+  $('#clock-toggle-btn').addEventListener('click', toggleClock);
+  $$('[data-clock-adjust]').forEach(btn => {
+    btn.addEventListener('click', () => adjustClock(Number(btn.dataset.clockAdjust)));
+  });
+  $('#clock-reset-btn').addEventListener('click', resetCurrentClock);
+
+  // Tabs
+  $$('.tabs button[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+
+  // Voice & Dictation
+  $('#voice-btn').addEventListener('click', toggleWebSpeech);
+  $('#voice-btn-bar').addEventListener('click', toggleWebSpeech);
+  $('#voice-alt-btn').addEventListener('click', activateDictationBox);
+  $('#voice-text').addEventListener('input', updateVoicePreview);
+  $('#voice-text').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitVoiceInput($('#voice-text').value);
+    }
+  });
+  $('#voice-submit-btn').addEventListener('click', () => submitVoiceInput($('#voice-text').value));
+  $$('[data-voice-example]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $('#voice-text').value = btn.dataset.voiceExample;
+      updateVoicePreview();
+      $('#voice-text').focus();
+    });
+  });
+
+  // Add player
+  $('#add-player-btn').addEventListener('click', addPlayer);
+  ['#add-num', '#add-name'].forEach(sel => {
+    $(sel).addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addPlayer(); }
+    });
+  });
+
+  // Roster delegation
+  $('#roster').addEventListener('click', e => {
+    const subBtn = e.target.closest('[data-toggle-court]');
+    if (subBtn) { e.stopPropagation(); togglePlayerCourt(Number(subBtn.dataset.toggleCourt)); return; }
+    const upBtn = e.target.closest('[data-move-up]');
+    if (upBtn) { e.stopPropagation(); movePlayer(Number(upBtn.dataset.moveUp), -1); return; }
+    const dnBtn = e.target.closest('[data-move-down]');
+    if (dnBtn) { e.stopPropagation(); movePlayer(Number(dnBtn.dataset.moveDown), 1); return; }
+    const delBtn = e.target.closest('[data-delete]');
+    if (delBtn) { e.stopPropagation(); deletePlayer(Number(delBtn.dataset.delete)); return; }
+    const card = e.target.closest('[data-select-card]');
+    if (card) {
+      state.selectedId = Number(card.dataset.selectCard);
+      adjustPlayerId = state.selectedId;
+      persistStore(false);
+      renderRoster();
+      renderPadPanel();
+    }
+  });
+
+  // Stat pad delegation
+  $('#pad-panel').addEventListener('click', e => {
+    if (e.target.closest('[data-correct-toggle]')) {
+      correctMode = !correctMode;
+      renderPadPanel();
+      renderActionBar();
+      return;
+    }
+    if (e.target.closest('[data-adjust-toggle]')) {
+      adjustMode = !adjustMode;
+      if (adjustMode) {
+        adjustPeriod = state.current;
+        adjustPlayerId = state.selectedId || state.players[0]?.id || null;
+      }
+      renderPadPanel();
+      return;
+    }
+    const subBtn = e.target.closest('[data-toggle-court]');
+    if (subBtn) { togglePlayerCourt(Number(subBtn.dataset.toggleCourt)); return; }
+
+    // Adjust panel handlers
+    const adjPer = e.target.closest('[data-adj-period]');
+    if (adjPer) { adjustPeriod = Number(adjPer.dataset.adjPeriod); renderPadPanel(); return; }
+    const adjPl = e.target.closest('[data-adj-player]');
+    if (adjPl) { adjustPlayerId = Number(adjPl.dataset.adjPlayer); renderPadPanel(); return; }
+    const adjStat = e.target.closest('[data-adj-stat]');
+    if (adjStat) {
+      const act = adjStat.dataset.adjStat;
+      const d = Number(adjStat.dataset.adjDelta);
+      let deltas = {};
+      if (act === 'fg2m') deltas = { fg2a: d, fg2m: d };
+      else if (act === 'fg2miss') deltas = { fg2a: d };
+      else if (act === 'fg3m') deltas = { fg3a: d, fg3m: d };
+      else if (act === 'fg3miss') deltas = { fg3a: d };
+      else if (act === 'ftm') deltas = { fta: d, ftm: d };
+      else if (act === 'ftmiss') deltas = { fta: d };
+      else if (SPECIAL_FOULS.some(s => s.key === act)) deltas = { [act]: d, pf: d };
+      else deltas = { [act]: d };
+      applyPlayerDelta(adjustPlayerId, adjustPeriod, deltas, d < 0);
+      return;
+    }
+    const adjTime = e.target.closest('[data-adj-time]');
+    if (adjTime) {
+      const p = state.players.find(x => x.id === adjustPlayerId);
+      if (p) {
+        p.playSeconds = Math.max(0, (p.playSeconds || 0) + Number(adjTime.dataset.adjTime));
+        persistStore();
+        renderAll();
+      }
+      return;
+    }
+    const adjOpp = e.target.closest('[data-adj-opp]');
+    if (adjOpp) { applyOppDelta(adjustPeriod, Number(adjOpp.dataset.adjOpp), Number(adjOpp.dataset.adjOpp) < 0); return; }
+    const adjTeam = e.target.closest('[data-adj-team]');
+    if (adjTeam) {
+      const d = Number(adjTeam.dataset.adjDelta);
+      applyTeamDelta(adjustPeriod, adjTeam.dataset.adjTeam, d, d < 0);
+      return;
+    }
+
+    // Normal / Correction stat buttons
+    const sign = correctMode ? -1 : 1;
+    const shotBtn = e.target.closest('[data-shot]');
+    if (shotBtn && state.selectedId != null) {
+      const [type, kind] = shotBtn.dataset.shot.split(':');
+      const map = {
+        '2:make': { fg2a: sign, fg2m: sign },
+        '2:miss': { fg2a: sign },
+        '3:make': { fg3a: sign, fg3m: sign },
+        '3:miss': { fg3a: sign },
+        'ft:make': { fta: sign, ftm: sign },
+        'ft:miss': { fta: sign }
+      };
+      applyPlayerDelta(state.selectedId, state.current, map[`${type}:${kind}`], correctMode);
+      return;
+    }
+    const statBtn = e.target.closest('[data-stat]');
+    if (statBtn && state.selectedId != null) {
+      applyPlayerDelta(state.selectedId, state.current, { [statBtn.dataset.stat]: sign }, correctMode);
+      return;
+    }
+    const sfBtn = e.target.closest('[data-sf]');
+    if (sfBtn && state.selectedId != null) {
+      applyPlayerDelta(state.selectedId, state.current, { [sfBtn.dataset.sf]: sign, pf: sign }, correctMode);
+      return;
+    }
+    const teamBtn = e.target.closest('[data-team]');
+    if (teamBtn) {
+      applyTeamDelta(state.current, teamBtn.dataset.team, sign, correctMode);
+      return;
+    }
+  });
+
+  // Inline player edit in pad header
+  $('#pad-panel').addEventListener('change', e => {
+    const p = state.players.find(x => x.id === state.selectedId);
+    if (!p) return;
+    if (e.target.id === 'pad-num-input') {
+      p.num = e.target.value.trim();
+      persistStore();
+      renderRoster();
+      renderPadPanel();
+    } else if (e.target.id === 'pad-name-input') {
+      const v = e.target.value.trim();
+      if (v) p.name = v;
+      persistStore();
+      renderRoster();
+      renderPadPanel();
+    }
+  });
+
+  // Bottom bar
+  $('#correct-btn').addEventListener('click', () => {
+    correctMode = !correctMode;
+    if (activeTab !== 'record') setActiveTab('record');
+    else { renderPadPanel(); renderActionBar(); }
+  });
+  $('#undo-btn').addEventListener('click', undoLast);
+  $('#finish-btn').addEventListener('click', () => {
+    if (state.finished) resumeMatch();
+    else finishMatch();
+  });
+  $('#end-period-btn').addEventListener('click', handleEndPeriodBtn);
+
+  // Delegated actions across winner banner, summary, history
+  document.addEventListener('click', async e => {
+    const actBtn = e.target.closest('[data-act]');
+    if (actBtn) {
+      const act = actBtn.dataset.act;
+      if (act === 'download-json') downloadGameJson(currentGameId);
+      else if (act === 'download-all-json') downloadAllBackupJson();
+      else if (act === 'open-send') openSendModal();
+      else if (act === 'open-image') openImageModal();
+      else if (act === 'open-export') openExportModal();
+      else if (act === 'open-reset') { $('#reset-modal').hidden = false; }
+      else if (act === 'resume-match') resumeMatch();
+      else if (act === 'open-adjust') {
+        adjustMode = true;
+        adjustPeriod = state.current;
+        adjustPlayerId = state.selectedId || state.players[0]?.id || null;
+        setActiveTab('record');
+        setTimeout(() => $('#adjust-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      } else if (act === 'copy-summary') {
+        const ok = await copyTextSafe(buildSummaryText(state));
+        showToast(ok ? '已複製文字總表，可直接貼到 LINE' : '複製失敗，請改用「下載／分享文字總表」');
+      } else if (act === 'new-keep') startNewGame(true);
+      else if (act === 'new-blank') startNewGame(false);
+      else if (act === 'import-backup') {
+        const inp = $('#import-file-input');
+        inp.value = '';
+        inp.click();
+      }
+      return;
+    }
+
+    // History item actions
+    const openId = e.target.closest('[data-hist-open]')?.dataset.histOpen;
+    if (openId) {
+      const target = games.find(g => g.id === openId);
+      if (target) {
+        pauseClock();
+        currentGameId = target.id;
+        state = target.state;
+        correctMode = false;
+        adjustMode = false;
+        adjustPeriod = state.current;
+        adjustPlayerId = state.selectedId;
+        persistStore();
+        setActiveTab('record');
+        showToast('已切換至該場比賽');
+      }
+      return;
+    }
+    const jsonId = e.target.closest('[data-hist-json]')?.dataset.histJson;
+    if (jsonId) { downloadGameJson(jsonId); return; }
+
+    const delId = e.target.closest('[data-hist-del]')?.dataset.histDel;
+    if (delId) {
+      const target = games.find(g => g.id === delId);
+      if (!target) return;
+      const title = target.state.match.name || `${target.state.match.home || '我方'} vs ${target.state.match.away || '對手'}`;
+      if (!confirm(`確定要刪除「${title}」嗎？刪除後無法復原（建議先下載 JSON 備份）。`)) return;
+      if (delId === currentGameId) {
+        games = games.filter(g => g.id !== delId);
+        if (games.length) {
+          games.sort((a, b) => b.updatedAt - a.updatedAt);
+          currentGameId = games[0].id;
+          state = games[0].state;
+        } else {
+          currentGameId = genGameId();
+          state = createFreshState();
+          games = [{ id: currentGameId, updatedAt: Date.now(), state }];
+        }
+      } else {
+        games = games.filter(g => g.id !== delId);
+      }
+      persistStore();
+      renderAll();
+      showToast('已刪除該場歷史比賽');
+    }
+  });
+
+  // Import file input
+  $('#import-file-input').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      importPayloadText(text);
+    } catch (err) {
+      showToast(`匯入失敗：${err.message || err}`, 4000);
+    }
+  });
+
+  // Send modal buttons
+  $('#send-download-json').addEventListener('click', () => downloadGameJson(currentGameId));
+  $('#send-share-file').addEventListener('click', async () => {
+    const entry = getCurrentGameEntry();
+    const exp = buildGameExportObject(entry);
+    const jsonStr = JSON.stringify(exp, null, 2);
+    const filename = `${gameFilenameBase(entry.state)}.json`;
+    const file = new File([jsonStr], filename, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ title: filename, files: [file] });
+        showToast('已呼叫系統分享 JSON 檔案');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: filename, text: buildSendText(entry) });
+        showToast('已改用文字分享');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyTextSafe(buildSendText(entry));
+    showToast(ok ? '此瀏覽器不支援分享，已自動複製數據（可直接貼到 LINE）' : '請改點上方「下載 .json 檔」');
+  });
+  $('#send-share-text').addEventListener('click', async () => {
+    const text = $('#send-text').value;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: '籃球比賽數據', text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyTextSafe(text);
+    showToast(ok ? '此瀏覽器不支援系統分享，已複製完整文字！' : '請手動選取文字複製');
+  });
+  $('#send-copy').addEventListener('click', async () => {
+    const ok = await copyTextSafe($('#send-text').value);
+    showToast(ok ? '已複製完整數據（摘要＋JSON），可直接貼到 LINE' : '複製失敗，請長按文字框手動複製');
+  });
+  $('#send-close').addEventListener('click', () => { $('#send-modal').hidden = true; });
+
+  // Export text modal buttons
+  $('#export-download-txt').addEventListener('click', () => {
+    const filename = `${gameFilenameBase(state)}_文字總表.txt`;
+    triggerDownload($('#export-text').value, filename, 'text/plain;charset=utf-8');
+    showToast(`已下載：${filename}`);
+  });
+  $('#export-copy').addEventListener('click', async () => {
+    const ok = await copyTextSafe($('#export-text').value);
+    showToast(ok ? '已複製文字總表' : '複製失敗');
+  });
+  $('#export-close').addEventListener('click', () => { $('#export-modal').hidden = true; });
+
+  // Image modal buttons
+  $('#image-download').addEventListener('click', () => {
+    if (!lastImageDataUrl) return;
+    const a = document.createElement('a');
+    a.href = lastImageDataUrl;
+    a.download = `${gameFilenameBase(state)}_比賽總表.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('已下載 PNG 比賽總表圖片');
+  });
+  $('#image-share').addEventListener('click', async () => {
+    if (!lastImageDataUrl) return;
+    try {
+      const res = await fetch(lastImageDataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `${gameFilenameBase(state)}_比賽總表.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: '比賽數據圖片', files: [file] });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    showToast('此瀏覽器不支援直接分享圖片，請按「下載 PNG 圖片」');
+  });
+  $('#image-close').addEventListener('click', () => { $('#image-modal').hidden = true; });
+
+  // Reset modal buttons
+  $('#reset-keep-roster').addEventListener('click', () => { $('#reset-modal').hidden = true; startNewGame(true); });
+  $('#reset-blank').addEventListener('click', () => { $('#reset-modal').hidden = true; startNewGame(false); });
+  $('#reset-delete-cur').addEventListener('click', () => {
+    if (!confirm('確定要刪除目前這場比賽並空白重新開始嗎？')) return;
+    $('#reset-modal').hidden = true;
+    deleteCurrentAndRestart();
+  });
+  $('#reset-cancel').addEventListener('click', () => { $('#reset-modal').hidden = true; });
+
+  // Click backdrop or Escape to close modals
+  $$('.modal-back').forEach(back => {
+    back.addEventListener('click', e => {
+      if (e.target === back) back.hidden = true;
+    });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') $$('.modal-back').forEach(b => { b.hidden = true; });
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (clockRunning) persistStore(false);
+  });
+}
+
+/* ================= Boot ================= */
+loadStore();
+wireEvents();
+renderAll();
+})();
+</script>
+</body>
+</html>
